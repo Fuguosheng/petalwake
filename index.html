@@ -6,7 +6,7 @@
 <title>Petalwake</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Karla:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Karla:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/ui/style.css">
 <link rel="stylesheet" href="./src/ui/journal.css">
 <script type="importmap">
@@ -39,12 +39,18 @@
   <div class="toast" id="toast"></div>
 </div>
 
-<div id="title">
+<div id="title" class="loading">
   <div class="title-inner">
     <p class="kicker">a broom, an island, a good wind</p>
     <h1>Petalwake</h1>
-    <div class="bar"><div class="bar-fill" id="loadFill"></div></div>
-    <p class="status" id="loadStatus">gathering the wind…</p>
+    <div id="loading" lang="zh-CN">
+      <div class="load-heading">
+        <span id="loadStatus" role="status">正在读取游戏资源清单…</span>
+        <span id="loadPercent"></span>
+      </div>
+      <div class="bar" id="loadBar" role="progressbar" aria-label="游戏资源下载进度" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" id="loadFill"></div></div>
+      <p id="loadDetail"></p>
+    </div>
     <button id="start" hidden>Take off</button>
     <div class="keys" id="keys" hidden>
       <div><kbd>W</kbd><kbd>S</kbd> dive · climb</div>
@@ -57,6 +63,10 @@
   </div>
 </div>
 
-<script type="module" src="./src/main.js"></script>
+<script type="module">
+  import { startLoading, failLoading } from './src/ui/loading.js';
+  startLoading();
+  import('./src/main.js').catch(failLoading);
+</script>
 </body>
 </html>

@@ -5,6 +5,7 @@
 //   seat - the seated model lifted, squashed or rolled about the broom (hops, the kickflip);
 //   off  - dismounted: a second model of her standing (rider_stand.glb, optional) takes its place.
 import * as THREE from 'three';
+import { fetchAsset, loadAssetModel } from '../core/startup-assets.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U } from '../core/ctx.js';
 
@@ -16,8 +17,8 @@ const STAND_HEIGHT = 2.05; // boots to hat tip, if the standing model does not s
 export class Rider {
   static async load(renderer, base = './assets/models') {
     const [gltf, info] = await Promise.all([
-      new GLTFLoader().loadAsync(`${base}/rider.glb`),
-      fetch(`${base}/rider.json`).then((r) => r.json()),
+      loadAssetModel(new GLTFLoader(), `${base}/rider.glb`),
+      fetchAsset(`${base}/rider.json`).then((r) => r.json()),
     ]);
     return new Rider(renderer, gltf.scene, info);
   }

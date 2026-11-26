@@ -2,6 +2,7 @@
 // sun / sky / haze as the land, shadowed through the baked light map (which also carries the
 // shadows they throw on the ground). Each prop is also a stack of discs the broom can bump into.
 import * as THREE from 'three';
+import { fetchAsset, loadAssetModel } from '../core/startup-assets.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { shared } from '../core/ctx.js';
 import { NOISE, NOISE_TEX, ATMOSPHERE, CLOUD_SHADOW, TERRAIN_LOOKUP, WIND, SHADOW } from '../shaders/common.js';
@@ -11,10 +12,10 @@ const CELL = 48;
 
 export class Props {
   static async load(base = './assets') {
-    const placements = await fetch(`${base}/terrain/props.json`).then((r) => r.json());
+    const placements = await fetchAsset(`${base}/terrain/props.json`).then((r) => r.json());
     const loader = new GLTFLoader();
     const loaded = await Promise.all(Object.keys(placements).map(async (name) => {
-      const [gltf, info] = await Promise.all([loader.loadAsync(`${base}/models/${name}.glb`), fetch(`${base}/models/${name}.json`).then((r) => r.json())]);
+      const [gltf, info] = await Promise.all([loadAssetModel(loader, `${base}/models/${name}.glb`), fetchAsset(`${base}/models/${name}.json`).then((r) => r.json())]);
       return { name, gltf, info, list: placements[name] };
     }));
     return new Props(loaded);

@@ -24,6 +24,7 @@
 //
 // Nothing is fetched but the two small JSON files until the rider comes within LOAD_DIST of a place.
 import * as THREE from 'three';
+import { fetchAsset } from '../core/startup-assets.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, shared } from '../core/ctx.js';
 import { NOISE, NOISE_TEX, ATMOSPHERE, CLOUD_SHADOW, TERRAIN_LOOKUP, WIND, SHADOW } from '../shaders/common.js';
@@ -55,8 +56,7 @@ export class Places {
   static async load(renderer, terrain, base = './assets') {
     const sets = await Promise.all(SETS.map(async (name) => {
       try {
-        const res = await fetch(`${base}/places/${name}.json`);
-        if (!res.ok) return [];
+        const res = await fetchAsset(`${base}/places/${name}.json`);
         const data = await res.json();
         return Array.isArray(data.places) ? data.places : [];
       } catch (e) {

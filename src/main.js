@@ -22,6 +22,7 @@ import { Town } from './world/town.js';
 import { Places } from './world/places.js';
 import { Sound } from './audio/audio.js';
 import { Gameplay } from './game/index.js';
+import { prepareScene, finishLoading, failLoading } from './ui/loading.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -70,15 +71,10 @@ function resize() {
 game.resize = resize;
 window.addEventListener('resize', resize);
 
-function setLoad(frac, msg) {
-  $('loadFill').style.width = `${Math.round(frac * 100)}%`;
-  if (msg) $('loadStatus').textContent = msg;
-}
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------------------------------------------------------------------------------- boot
 async function boot() {
-  $('title').classList.add('loading');
   applyEnv('afternoon');
   const noise = makeNoiseTexture();
   U.uNoiseTex.value = noise.texture;
@@ -93,16 +89,20 @@ async function boot() {
   U.uTownMask0.value = blank;
   U.uTownMask1.value = blank;
 
-  setLoad(0.08, 'raising the island…');
-  const riderLoad = Rider.load(renderer);
-  const propsLoad = Props.load();
-  const townLoad = Town.load(renderer);
-  const terrain = (game.terrain = await Terrain.load(renderer));
+  const [terrain, rider, props, town] = await Promise.all([
+    Terrain.load(renderer), Rider.load(renderer), Props.load(), Town.load(renderer),
+  ]);
+  game.terrain = terrain;
+  // Shore decoration is optional. Its absence must not prevent takeoff.
+  const [places, shore] = await Promise.all([
+    Places.load(renderer, terrain),
+    import('./world/shore.js').then(m => m.Shore.load(renderer, terrain)).catch(e => (console.error(e), null)),
+  ]);
+  prepareScene();
   terrain.mainView.mesh.renderOrder = 500;
   world.add(terrain.mainView.mesh);
   await tick();
 
-  setLoad(0.4, 'sowing the meadows…');
   const meadow = (game.meadow = new Meadow(terrain, params.get('q') || 'high'));
   world.add(meadow.group);
 
@@ -111,7 +111,7 @@ async function boot() {
   const clouds = (game.clouds = new CloudBaker(renderer));
   clouds.begin();
   while (!clouds.done) {
-    setLoad(0.45 + 0.4 * clouds.step(2), 'painting the sky…');
+    clouds.step(2);
     await tick();
   }
   sky.cloudTex.value = clouds.texture;
@@ -124,20 +124,19 @@ async function boot() {
   world.add(river.group);
   water.material.uniforms.uFallBase.value.set(river.fall.base.x, river.fall.base.z, river.fall.hw * 1.6);
 
-  const props = (game.props = await propsLoad);
+  game.props = props;
   world.add(props.group);
   if (props.overlay) pipeline.overlay.add(props.overlay);
   // the towns: buildings, their landing pads, and what the broom bumps into
-  const town = (game.town = await townLoad);
+  game.town = town;
   world.add(town.group);
   town.bakeShadows();
   // hidden places and their treasures (their models load later, as the rider comes near)
-  const places = (game.places = await Places.load(renderer, terrain));
+  game.places = places;
   world.add(places.group);
   pipeline.overlay.add(places.overlay);
 
-  setLoad(0.9, 'waking the broom…');
-  const rider = (game.rider = await riderLoad);
+  game.rider = rider;
   pipeline.overlay.add(rider.group, rider.lights);
   pipeline.overlay.environment = sky.bakeEnvironment(renderer);
   const vortex = (game.vortex = new VortexWake(terrain));
@@ -148,9 +147,7 @@ async function boot() {
   fx.vortex = vortex;
   fx.strip = game.strip;
   pipeline.overlay.add(fx.group);
-  // the shore: tide lines, what clings to the rocks, and the crabs. Decoration only, so it is loaded
-  // on its own: if the module or its assets fail, the game goes on without it.
-  const shore = (game.shore = await import('./world/shore.js').then((m) => m.Shore.load(renderer, terrain)).catch((e) => (console.error(e), null)));
+  game.shore = shore;
   if (shore) world.add(shore.attach({ camera, fx, water, town, overlay: pipeline.overlay }).group);
   const seeds = (game.seeds = new Seeds(terrain, terrain.meta));
   pipeline.overlay.add(seeds.group);
@@ -170,9 +167,7 @@ async function boot() {
   game.gameplay = new Gameplay(game);        // landing pads, deliveries, the kickflip (asleep until game.town exists)
 
   resize();
-  setLoad(1);
-  $('loadStatus').hidden = true;
-  $('title').querySelector('.bar').hidden = true;
+  finishLoading();
   game.ready = true;
   $('title').classList.remove('loading');
   $('start').hidden = false;
@@ -500,7 +495,4 @@ game.shot = async (name = 'shot', w = 1920, h = 1080, steps = 2, dt = 1 / 60) =>
   }
 };
 
-boot().catch((e) => {
-  console.error(e);
-  $('loadStatus').textContent = `failed to load: ${e.message}`;
-});
+boot().catch(failLoading);

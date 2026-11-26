@@ -1,0 +1,65 @@
+import sizes from './startup-sizes.js';
+
+// Sizes and stream chunks both describe decoded file bytes, including on gzip/Brotli hosts.
+const root = new URL('../../assets/', import.meta.url);
+const files = new Map(Object.entries(sizes).map(([path, size]) => [
+  new URL(path, root).href, { size, received: 0, done: false },
+]));
+let onProgress;
+let frame;
+
+function notify() {
+  if (!onProgress || frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    if (!onProgress) return;
+    let total = 0, received = 0, done = 0;
+    for (const file of files.values()) {
+      total += Math.max(file.size, file.received);
+      received += file.received;
+      if (file.done) done++;
+    }
+    onProgress({ total, received, done, count: files.size });
+  });
+}
+
+export function watchDownloads(callback) {
+  onProgress = callback;
+  notify();
+}
+
+export async function fetchAsset(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
+  const file = files.get(new URL(url, document.baseURI).href);
+  if (!file || !onProgress) return response;
+  const length = Number(response.headers.get('content-length'));
+  if (length > 0 && !response.headers.has('content-encoding')) file.size = length;
+
+  function finish(bytes) {
+    file.size = file.received = bytes;
+    file.done = true;
+    notify();
+  }
+  if (!response.body || typeof TransformStream === 'undefined') {
+    const blob = await response.blob();
+    finish(blob.size);
+    return new Response(blob, { headers: response.headers });
+  }
+  let received = 0;
+  const stream = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      file.received = received;
+      notify();
+      controller.enqueue(chunk);
+    },
+    flush() { finish(received); },
+  }));
+  return new Response(stream, { headers: response.headers });
+}
+
+export async function loadAssetModel(loader, url) {
+  const data = await (await fetchAsset(url)).arrayBuffer();
+  return loader.parseAsync(data, new URL('.', new URL(url, document.baseURI)).href);
+}

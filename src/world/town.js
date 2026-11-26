@@ -8,6 +8,7 @@
 // It also answers two questions for the rest of the game: where the rider can land (pads), and how
 // high the roofs are at a point (heightAt), which is what the broom collides with.
 import * as THREE from 'three';
+import { fetchAsset } from '../core/startup-assets.js';
 import { U, shared } from '../core/ctx.js';
 import { NOISE, NOISE_TEX, ATMOSPHERE, CLOUD_SHADOW, TERRAIN_LOOKUP, WIND, SHADOW, TOWN_SHADOW } from '../shaders/common.js';
 import { SKY_UNIFORMS } from './sky.js';
@@ -21,21 +22,22 @@ const MAX_TOWNS = 2;               // shadow maps the world shaders can read
 export class Town {
   static async load(renderer, base = './assets') {
     let index;
-    try { index = await fetch(`${base}/town/index.json`).then((r) => (r.ok ? r.json() : null)); } catch { index = null; }
+    try { index = await fetchAsset(`${base}/town/index.json`).then((r) => r.json()); } catch { index = null; }
     const town = new Town(renderer);
     // the ground masks (paving, cleared ground) belong to the terrain's fit and stand even with no buildings
     let masks = null;
-    try { masks = await fetch(`${base}/town/masks.json`).then((r) => (r.ok ? r.json() : null)); } catch { masks = null; }
+    try { masks = await fetchAsset(`${base}/town/masks.json`).then((r) => r.json()); } catch { masks = null; }
     if (masks) await Promise.all(Object.keys(masks).slice(0, MAX_TOWNS).map(async (id, i) => {
       const m = masks[id];
       U[`uTownMask${i}`].value = dataTex(await loadImage(`${base}/town/${m.file}`), { mips: true, aniso: 4 });
       U[`uTownRect${i}`].value.set(m.x0, m.z0, 1 / m.w, 1 / m.h);
     }));
     if (!index || !index.towns.length) return town;
-    const [mats, tiles] = await Promise.all([materialArrays(`${base}/town/tex`), fetch(`${base}/town/tex/materials.json`).then((r) => r.json())]);
+    const tiles = await (await fetchAsset(`${base}/town/tex/materials.json`)).json();
+    const mats = await materialArrays(`${base}/town/tex`, tiles);
     town._material(mats, tiles);
     await Promise.all(index.towns.map(async (t) => {
-      const [meta, buf] = await Promise.all([fetch(`${base}/town/${t.id}.json`).then((r) => r.json()), fetch(`${base}/town/${t.id}.bin`).then((r) => r.arrayBuffer())]);
+      const [meta, buf] = await Promise.all([fetchAsset(`${base}/town/${t.id}.json`).then((r) => r.json()), fetchAsset(`${base}/town/${t.id}.bin`).then((r) => r.arrayBuffer())]);
       town._add(meta, buf);
     }));
     return town;

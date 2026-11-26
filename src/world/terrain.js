@@ -1,5 +1,6 @@
 // Terrain: baked heightfield + CDLOD quadtree mesh + the material that paints meadow, cliff, beach.
 import * as THREE from 'three';
+import { fetchAsset } from '../core/startup-assets.js';
 import { U, World, shared } from '../core/ctx.js';
 import { NOISE, NOISE_TEX, ATMOSPHERE, CLOUD_SHADOW, TERRAIN_LOOKUP, MEADOW, SHADOW, STRIP, TOWN_SHADOW, TOWN_MASK } from '../shaders/common.js';
 import { SKY_UNIFORMS } from './sky.js';
@@ -16,8 +17,7 @@ const MAX_NODES = 2600;
 // createImageBitmap decodes off the main thread and, unlike img.decode(), does not wait on the
 // page's rendering loop (which stalls in a hidden or throttled tab)
 export async function loadImage(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const res = await fetchAsset(url);
   return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
@@ -43,8 +43,8 @@ function pixels(img, size) {
 }
 
 /** Stack material images into a texture array. */
-export async function materialArrays(base) {
-  const meta = await (await fetch(`${base}/materials.json`)).json();
+export async function materialArrays(base, metadata) {
+  const meta = metadata ?? await (await fetchAsset(`${base}/materials.json`)).json();
   const S = meta.size;
   const L = meta.order.length;
   const col = new Uint8Array(S * S * 4 * L);
@@ -113,9 +113,9 @@ export function makeNoiseTexture() {
 
 export class Terrain {
   static async load(renderer, base = './assets') {
-    const meta = await (await fetch(`${base}/terrain/meta.json`)).json();
+    const meta = await (await fetchAsset(`${base}/terrain/meta.json`)).json();
     const [buf, splatImg, lightImg, tintImg, mats] = await Promise.all([
-      fetch(`${base}/terrain/height.u16`).then((r) => r.arrayBuffer()),
+      fetchAsset(`${base}/terrain/height.u16`).then((r) => r.arrayBuffer()),
       loadImage(`${base}/terrain/splat.png`),
       loadImage(`${base}/terrain/light.png`),
       loadImage(`${base}/terrain/tint.png`),

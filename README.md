@@ -89,6 +89,8 @@ Options in the URL: `?q=low|medium|high` sets the meadow density, `?dpr=1.5` set
 
 It has been developed and checked in Chrome only.
 
+The loading screen counts the decoded bytes of startup assets. HTTP compression and browser caching can reduce the amount transferred. After editing startup assets, run `node tools/startup-manifest.mjs` to refresh their sizes.
+
 ## How it works
 
 Everything is vanilla JavaScript on [three.js](https://threejs.org) r187 (WebGL2), with custom
