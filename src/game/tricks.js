@@ -30,6 +30,7 @@ export class Kickflip {
     this.store = store;
     this.hud = hud;
     this.unlocked = !!store.get('kickflip.v1', false);
+    if (this.unlocked) this.showHint();
     this.t = -1;              // seconds into the roll (-1: not rolling)
     this.cool = 0;
     this.after = 1e9;         // seconds since it finished (the broom is still settling)
@@ -39,6 +40,10 @@ export class Kickflip {
   }
 
   get active() { return this.t >= 0; }
+
+  showHint() {
+    this.hud.hint('flip', '<kbd>Q</kbd> kickflip', '<kbd>Q</kbd> 空中翻滚');
+  }
 
   /** @returns true if a roll started. `force` skips the unlock and the cooldown (debug). */
   start(force = false) {
@@ -58,6 +63,7 @@ export class Kickflip {
     const g = this.game;
     if (this.unlocked || !g.seeds || g.seeds.count < FLIP.SEEDS) return;
     this.unlocked = true;
+    this.showHint();
     this.store.set('kickflip.v1', true);
     g.toast?.(t('Kickflip unlocked: press Q', '已解锁空中翻滚，按 Q 施展'));
     g.sound?.unlock?.();

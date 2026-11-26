@@ -64,6 +64,21 @@ kbd {
 .seeds-icon { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--gold) 55%, #ff9f43); box-shadow: 0 0 16px var(--gold); align-self: center; }
 .place { margin-top: 6px; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0; transition: opacity 1.2s ease; }
 .place.show { opacity: 0.85; }
+.flight-help {
+  width: fit-content; margin-top: 14px; padding: 7px 10px; border-radius: 9px;
+  background: rgba(11, 20, 32, 0.76); color: var(--ink); font-size: 13px;
+}
+.flight-help[open] { width: min(300px, calc(100vw - 60px)); }
+.flight-help summary { cursor: pointer; pointer-events: auto; color: var(--gold); }
+.flight-help summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.flight-help .keys {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 9px; margin: 7px 0 0;
+  padding-top: 7px; border-top: 1px solid rgba(255, 248, 236, 0.24); font-size: 12px; opacity: 1;
+}
+.flight-help kbd { min-width: 18px; padding: 1px 4px; margin-right: 2px; text-align: center; }
+.flight-help [data-hint="land"] { grid-column: 1 / -1; }
+.flight-help .title-help-hint, .flight-help[open] .help-show, .flight-help:not([open]) .help-hide { display: none; }
+#hud.quiet .flight-help { visibility: hidden; }
 .hud-bl { position: absolute; left: 30px; bottom: 28px; width: 190px; }
 .gust { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
 .gust-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fff, var(--petal)); border-radius: 4px; }

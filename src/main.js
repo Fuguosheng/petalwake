@@ -225,6 +225,10 @@ function start() {
   game.chase.orbit = 0;                      // (the title's sidelong view swings round behind her)
   game.sound.start();
   $('title').classList.add('gone');
+  const keys = $('keys');
+  $('flightHelp').append(keys);
+  keys.hidden = false;                       // also show the controls when ?play skips the title
+  game.input.take('KeyH');                   // discard a keypress from before takeoff
   $('hud').hidden = false;
   // (where the lock is refused - an embedded frame, say - the keyboard still flies the broom)
   canvas.requestPointerLock?.()?.catch?.(() => {});
@@ -367,6 +371,10 @@ function step(dt) {
       toast(input.invert ? t('pitch inverted', '已反转俯仰') : t('pitch normal', '已恢复正常俯仰'));
     }
     if (input.take('KeyP')) $('hud').classList.toggle('quiet');
+    if (input.take('KeyH')) {
+      const help = $('flightHelp');
+      help.open = !help.open;
+    }
     if (input.take('KeyM')) toast(game.sound.toggleMute() ? t('sound off', '声音已关闭') : t('sound on', '声音已开启'));
   }
   advance(dt, game.override || (game.state === 'play' ? input : autopilot()));

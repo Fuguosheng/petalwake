@@ -60,6 +60,7 @@ The first version, from before the towns, is still at <https://petalwake.non.io>
 | <kbd>C</kbd> | camera: chase, low, far |
 | <kbd>I</kbd> | invert pitch |
 | <kbd>P</kbd> | hide the HUD |
+| <kbd>H</kbd> | hide or show the flight controls guide (open by default) |
 | <kbd>M</kbd> | mute |
 | Gamepad | left stick steers, right trigger or A boosts, left trigger or B brakes |
 

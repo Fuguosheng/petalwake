@@ -67,11 +67,12 @@ export class Hud {
     e.classList.toggle('cool', state === 'cool');
   }
 
-  /** Add a line to the title screen's list of keys (once per key). */
+  /** Add a control to the shared title and flight guide (once per key). */
   hint(key, english, chinese) {
     const e = this.el.keys;
     if (!e || this._hints.has(key)) return;
     const d = document.createElement('div');
+    d.dataset.hint = key;
     this._hints.set(key, { element: d, english, chinese });
     d.innerHTML = t(english, chinese);
     e.appendChild(d);

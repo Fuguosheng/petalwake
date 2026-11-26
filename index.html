@@ -22,6 +22,9 @@
       <span class="compass" id="compass" title="nearest wind seed" data-zh-title="最近的风之种"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="seedDist"></span></span>
     </div>
     <div class="place" id="place"></div>
+    <details class="flight-help" id="flightHelp" open>
+      <summary aria-keyshortcuts="H"><kbd>H</kbd> <span class="help-hide" data-zh="隐藏按键提示">Hide controls</span><span class="help-show" data-zh="显示按键提示">Show controls</span></summary>
+    </details>
   </div>
   <div class="hud-bl">
     <div class="gust"><div class="gust-fill" id="gustFill"></div></div>
@@ -64,8 +67,13 @@
       <div><kbd>A</kbd><kbd>D</kbd> <span data-zh="侧倾转向">bank</span></div>
       <div><kbd>Shift</kbd> <span data-zh="借风加速">ride the gust</span></div>
       <div><kbd data-zh="空格">Space</kbd> <span data-zh="减速">ease up</span></div>
-      <div><kbd data-zh="鼠标">Mouse</kbd> <span data-zh="操控方向">steer</span> · <kbd>C</kbd> <span data-zh="切换视角">camera</span> · <kbd>I</kbd> <span data-zh="反转俯仰">invert pitch</span></div>
-      <div><kbd>P</kbd> <span data-zh="隐藏仪表">hide HUD</span> · <kbd>M</kbd> <span data-zh="静音">mute</span> · <kbd>J</kbd> <span data-zh="飞行手记">journal</span></div>
+      <div><kbd data-zh="鼠标">Mouse</kbd> <span data-zh="操控方向">steer</span></div>
+      <div><kbd>C</kbd> <span data-zh="切换视角">camera</span></div>
+      <div><kbd>I</kbd> <span data-zh="反转俯仰">invert pitch</span></div>
+      <div><kbd>P</kbd> <span data-zh="切换仪表显示">toggle HUD</span></div>
+      <div><kbd>M</kbd> <span data-zh="静音">mute</span></div>
+      <div><kbd>J</kbd> <span data-zh="飞行手记">journal</span></div>
+      <div class="title-help-hint"><kbd>H</kbd> <span data-zh="显示／隐藏按键提示">toggle flight controls guide</span></div>
     </div>
   </div>
 </div>

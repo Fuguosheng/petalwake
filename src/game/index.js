@@ -53,7 +53,6 @@ export class Gameplay {
       leave: () => { this.hush = 2.4; },
       broke: () => { this.hush = 1.2; },
     });
-    if (this.trick.unlocked) this.hud.hint('flip', '<kbd>Q</kbd> kickflip', '<kbd>Q</kbd> 空中翻滚');
 
     game.land = (id) => this.land(id);
     game.takeoff = () => this.landing.takeoff();
