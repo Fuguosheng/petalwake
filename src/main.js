@@ -23,6 +23,8 @@ import { Places } from './world/places.js';
 import { Sound } from './audio/audio.js';
 import { Gameplay } from './game/index.js';
 import { prepareScene, finishLoading, failLoading } from './ui/loading.js';
+import { getLanguage, hasLanguageChoice, localizePage, setLanguage, t } from './ui/i18n.js';
+import { regionName } from './ui/world-text.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -170,12 +172,49 @@ async function boot() {
   finishLoading();
   game.ready = true;
   $('title').classList.remove('loading');
-  $('start').hidden = false;
-  $('keys').hidden = false;
-  $('start').addEventListener('click', start);
+  setupTitle();
   if (params.has('debug')) $('title').classList.add('gone');
   if (params.has('play')) start();
   requestAnimationFrame(frame);
+}
+
+function setupTitle() {
+  const chooser = $('language');
+  const buttons = chooser.querySelectorAll('button');
+  const startButton = $('start');
+
+  function showControls() {
+    for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.language === getLanguage());
+    startButton.hidden = false;
+    $('keys').hidden = false;
+  }
+
+  function refreshLanguage() {
+    localizePage();
+    game.gameplay.localize();
+    game.places.journal?.localize();
+  }
+
+  if (params.has('play') || params.has('debug')) {
+    if (!hasLanguageChoice()) {
+      setLanguage('en', { remember: false });
+      refreshLanguage();
+    }
+    return;
+  }
+
+  chooser.hidden = false;
+  if (hasLanguageChoice()) showControls();
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const firstChoice = startButton.hidden;
+      setLanguage(button.dataset.language);
+      refreshLanguage();
+      showControls();
+      if (firstChoice) startButton.focus();
+    });
+  }
+  startButton.addEventListener('click', start);
 }
 
 function start() {
@@ -257,6 +296,7 @@ function autopilot() {
 
 const _bl = new THREE.Vector3(), _br = new THREE.Vector3();
 const _sp = [0, 0, 0, 0];
+const cameraNames = { chase: '跟随', low: '低位', far: '远景' };
 function advance(dt, ctl) {
   const t = game.time;
   const { flight, rider, chase, terrain, wake, fx, vortex } = game;
@@ -299,9 +339,9 @@ function advance(dt, ctl) {
     fx.burst(got.x, got.y, got.z, 90, _sp[1], 0.3 + 0.7 * rider.sunVis, 9);
     flight.gust = Math.min(1, flight.gust + 0.4);
     $('seedCount').textContent = n;
-    if (n === total) toast('every seed caught — the whole island is on the wind');
-    else if (n === 1) toast('a wind seed — there are more out there');
-    else if (n % 6 === 0) toast(`${total - n} seeds still adrift`);
+    if (n === total) toast(t('every seed caught — the whole island is on the wind', '风之种已集齐，整座岛都乘风而起'));
+    else if (n === 1) toast(t('a wind seed — there are more out there', '找到了一颗风之种，岛上还有更多'));
+    else if (n % 6 === 0) toast(t(`${total - n} seeds still adrift`, `还有 ${total - n} 颗风之种随风飘荡`));
   }
   game.places.update(dt, flight, t);
   game.town.ambient(dt, fx, camera);
@@ -318,10 +358,16 @@ function step(dt) {
   const { input, chase } = game;
   input.update(dt);
   if (game.state === 'play') {
-    if (input.take('KeyC')) toast(`camera · ${chase.next()}`);
-    if (input.take('KeyI')) { input.invert = !input.invert; toast(input.invert ? 'pitch inverted' : 'pitch normal'); }
+    if (input.take('KeyC')) {
+      const mode = chase.next();
+      toast(t(`camera · ${mode}`, `视角 · ${cameraNames[mode] ?? mode}`));
+    }
+    if (input.take('KeyI')) {
+      input.invert = !input.invert;
+      toast(input.invert ? t('pitch inverted', '已反转俯仰') : t('pitch normal', '已恢复正常俯仰'));
+    }
     if (input.take('KeyP')) $('hud').classList.toggle('quiet');
-    if (input.take('KeyM')) toast(game.sound.toggleMute() ? 'sound off' : 'sound on');
+    if (input.take('KeyM')) toast(game.sound.toggleMute() ? t('sound off', '声音已关闭') : t('sound on', '声音已开启'));
   }
   advance(dt, game.override || (game.state === 'play' ? input : autopilot()));
   applyFov();
@@ -409,7 +455,8 @@ function hud(dt) {
   if (near) {
     const brg = Math.atan2(near.seed.x - f.pos.x, -(near.seed.z - f.pos.z)) - f.yaw;
     comp.firstElementChild.style.transform = `rotate(${(brg * 180) / Math.PI}deg)`;
-    $('seedDist').textContent = `${Math.round(near.dist / 10) * 10} m`;
+    const distance = Math.round(near.dist / 10) * 10;
+    $('seedDist').textContent = t(`${distance} m`, `${distance} 米`);
   } else comp.style.display = 'none';
   // place names: announce a new region once we have clearly settled into it
   if (game.state === 'play') {
@@ -420,7 +467,7 @@ function hud(dt) {
       placeShown = placeNow;
       const el = $('place');
       el.classList.remove('show');
-      setTimeout(() => { el.textContent = placeShown; el.classList.add('show'); }, 350);
+      setTimeout(() => { el.textContent = regionName(placeShown, getLanguage()); el.classList.add('show'); }, 350);
     }
   }
 }

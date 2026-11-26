@@ -13,6 +13,8 @@ import { Landing, LAND } from './landing.js';
 import { Courier } from './courier.js';
 import { Kickflip } from './tricks.js';
 import { Hud } from './hud.js';
+import { getLanguage, t } from '../ui/i18n.js';
+import { padName } from '../ui/world-text.js';
 
 /** localStorage, where there is one (private windows and embeds may refuse). */
 class Store {
@@ -51,7 +53,7 @@ export class Gameplay {
       leave: () => { this.hush = 2.4; },
       broke: () => { this.hush = 1.2; },
     });
-    if (this.trick.unlocked) this.hud.hint('flip', '<kbd>Q</kbd> kickflip');
+    if (this.trick.unlocked) this.hud.hint('flip', '<kbd>Q</kbd> kickflip', '<kbd>Q</kbd> 空中翻滚');
 
     game.land = (id) => this.land(id);
     game.takeoff = () => this.landing.takeoff();
@@ -59,6 +61,11 @@ export class Gameplay {
     game.padsNear = () => this.padsNear();
     this._bind();
     this._loadStand();
+  }
+
+  localize() {
+    this.hud.localize();
+    this.courier.refreshHud();
   }
 
   /** The standing rider, if the file is there (she sets the broom down and stays on it otherwise). */
@@ -102,7 +109,7 @@ export class Gameplay {
     if (this.open.length) {
       this.beacons = new Beacons(this.open);
       g.pipeline.overlay.add(this.beacons.group);
-      this.hud.hint('land', '<kbd>Space</kbd><kbd>Space</kbd> land on a tower');
+      this.hud.hint('land', '<kbd>Space</kbd><kbd>Space</kbd> land on a tower', '<kbd>空格</kbd><kbd>空格</kbd> 在塔楼上降落');
     }
     if (this.landing.busy && !this.open.includes(this.landing.pad)) this.landing.abort();
     this.zone = null;
@@ -126,9 +133,16 @@ export class Gameplay {
     const L = this.landing;
     let html = null;
     if (play) {
-      if (L.state === 'landed') html = '<kbd>Space</kbd> to take off';
-      else if (L.state === 'approach' || L.state === 'settle') html = `coming in to <em>${esc(L.pad.name)}</em><small><kbd>Shift</kbd> breaks off</small>`;
-      else if (L.state === 'fly' && this.zone) html = `<kbd>Space</kbd><span class="x2">×2</span> to land<em>${esc(this.zone.name)}</em>`;
+      if (L.state === 'landed') html = t('<kbd>Space</kbd> to take off', '<kbd>空格</kbd> 起飞');
+      else if (L.state === 'approach' || L.state === 'settle') {
+        const name = esc(padName(L.pad, getLanguage()));
+        html = t(`coming in to <em>${name}</em><small><kbd>Shift</kbd> breaks off</small>`,
+          `正在降落至 <em>${name}</em><small><kbd>Shift</kbd> 取消降落</small>`);
+      } else if (L.state === 'fly' && this.zone) {
+        const name = esc(padName(this.zone, getLanguage()));
+        html = t(`<kbd>Space</kbd><span class="x2">×2</span> to land<em>${name}</em>`,
+          `<kbd>空格</kbd><span class="x2">×2</span> 降落至 <em>${name}</em>`);
+      }
     }
     this.hud.prompt(html);
   }
@@ -159,7 +173,8 @@ export class Gameplay {
         // the first job is announced once she is under way
         if (!this.playing) { this.playing = true; this.intro = 2.4; }
         if (this.intro > 0 && (this.intro -= dt) <= 0 && this.courier.target && !L.busy) {
-          this.hud.card('a parcel for', this.courier.target.name, 'follow the gold light · Space twice by a pad to land', 5);
+          this.hud.card(t('a parcel for', '包裹送往'), padName(this.courier.target, getLanguage()),
+            t('follow the gold light · Space twice by a pad to land', '跟随金色光芒 · 在降落点附近连按两次空格降落'), 5);
         }
       }
       this.beacons.update(dt, f.pos, this.zone, this.courier.target, L.pad);

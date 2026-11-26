@@ -84,8 +84,15 @@ python3 tools/serve.py
 Then open <http://localhost:6280>. Any static file server works just as well (it has to be served
 over HTTP; opening `index.html` from disk will not load the modules).
 
+资源加载完成后，可在首页选择「中文」或「English」，再点击「起飞」。浏览器会记住语言选项，
+下次也可在首页切换。
+
+Once loading finishes, choose your language on the title screen, then take off.
+Your browser remembers the choice for future visits.
+
 Options in the URL: `?q=low|medium|high` sets the meadow density, `?dpr=1.5` sets the pixel ratio,
-`?noscale` turns off the automatic resolution scaling, `?play` skips the title screen.
+`?noscale` turns off the automatic resolution scaling, `?play` skips the title screen and uses the saved
+language, or English when visiting for the first time.
 
 It has been developed and checked in Chrome only.
 

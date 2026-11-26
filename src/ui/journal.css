@@ -61,3 +61,7 @@
 .j-lore { margin: 6px 0 0; font-size: 14px; line-height: 1.45; opacity: 0.9; }
 .j-entry:not(.found) .j-lore { font-style: italic; opacity: 0.74; }
 .journal footer { margin-top: 2vh; text-align: center; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.6; }
+
+:lang(zh) :is(.tc-name, .journal h2, .j-entry h3, .j-entry .j-lore) { font-style: normal; }
+:lang(zh) :is(.treasures, .tc-kicker, .tc-place, .j-kicker, .j-sum, .j-where, .journal footer) { letter-spacing: 0.08em; }
+:lang(zh) :is(.tc-lore, .j-lore) { line-height: 1.65; }

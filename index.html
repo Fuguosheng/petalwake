@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Petalwake</title>
+<title data-zh="花迹随风">Petalwake</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Karla:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -19,20 +19,20 @@
 <div id="hud" hidden>
   <div class="hud-tl">
     <div class="seeds"><span class="seeds-icon"></span><span id="seedCount">0</span><span class="seeds-of">/ <span id="seedTotal">0</span></span>
-      <span class="compass" id="compass" title="nearest wind seed"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="seedDist"></span></span>
+      <span class="compass" id="compass" title="nearest wind seed" data-zh-title="最近的风之种"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="seedDist"></span></span>
     </div>
     <div class="place" id="place"></div>
   </div>
   <div class="hud-bl">
     <div class="gust"><div class="gust-fill" id="gustFill"></div></div>
-    <div class="gust-label">gust</div>
-    <div class="trick" id="trick" hidden><kbd>Q</kbd>kickflip</div>
+    <div class="gust-label" data-zh="阵风">gust</div>
+    <div class="trick" id="trick" hidden><kbd>Q</kbd><span data-zh="空中翻滚">kickflip</span></div>
   </div>
-  <div class="hud-br"><span id="speed">0</span><small>km/h</small></div>
+  <div class="hud-br"><span id="speed">0</span><small data-zh="公里/小时">km/h</small></div>
   <div class="hud-tr" id="job" hidden>
-    <div class="job-kicker"><span class="job-icon"></span>parcel for</div>
+    <div class="job-kicker"><span class="job-icon"></span><span data-zh="包裹目的地">parcel for</span></div>
     <div class="job-name"><span id="jobName"></span><span class="job-spot" id="jobSpot"></span></div>
-    <div class="job-meta"><span class="compass" id="jobCompass" title="where the parcel is going"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="jobDist"></span></span><span class="job-count"><span id="jobCount">0</span> delivered</span></div>
+    <div class="job-meta"><span class="compass" id="jobCompass" title="where the parcel is going" data-zh-title="包裹送达方向"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="jobDist"></span></span><span class="job-count"><span id="jobCount">0</span> <span data-zh="件已送达">delivered</span></span></div>
   </div>
   <div class="prompt" id="prompt"></div>
   <div class="card" id="card"><div class="card-kicker" id="cardKicker"></div><div class="card-name" id="cardName"></div><div class="card-sub" id="cardSub"></div></div>
@@ -41,8 +41,8 @@
 
 <div id="title" class="loading">
   <div class="title-inner">
-    <p class="kicker">a broom, an island, a good wind</p>
-    <h1>Petalwake</h1>
+    <p class="kicker" data-zh="一把扫帚，一座小岛，一阵好风">a broom, an island, a good wind</p>
+    <h1 data-zh="花迹随风">Petalwake</h1>
     <div id="loading" lang="zh-CN">
       <div class="load-heading">
         <span id="loadStatus" role="status">正在读取游戏资源清单…</span>
@@ -51,20 +51,29 @@
       <div class="bar" id="loadBar" role="progressbar" aria-label="游戏资源下载进度" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" id="loadFill"></div></div>
       <p id="loadDetail"></p>
     </div>
-    <button id="start" hidden>Take off</button>
+    <div id="language" class="language" role="group" aria-labelledby="languageLabel" hidden>
+      <p id="languageLabel"><span lang="zh-CN">选择语言</span> / <span lang="en">Language</span></p>
+      <div class="language-options">
+        <button type="button" lang="zh-CN" data-language="zh-CN" aria-pressed="false">中文</button>
+        <button type="button" lang="en" data-language="en" aria-pressed="false">English</button>
+      </div>
+    </div>
+    <button id="start" type="button" data-zh="起飞" hidden>Take off</button>
     <div class="keys" id="keys" hidden>
-      <div><kbd>W</kbd><kbd>S</kbd> dive · climb</div>
-      <div><kbd>A</kbd><kbd>D</kbd> bank</div>
-      <div><kbd>Shift</kbd> ride the gust</div>
-      <div><kbd>Space</kbd> ease up</div>
-      <div><kbd>Mouse</kbd> steer · <kbd>C</kbd> camera · <kbd>I</kbd> invert pitch</div>
-      <div><kbd>P</kbd> hide HUD · <kbd>M</kbd> mute · <kbd>J</kbd> journal</div>
+      <div><kbd>W</kbd><kbd>S</kbd> <span data-zh="俯冲 · 爬升">dive · climb</span></div>
+      <div><kbd>A</kbd><kbd>D</kbd> <span data-zh="侧倾转向">bank</span></div>
+      <div><kbd>Shift</kbd> <span data-zh="借风加速">ride the gust</span></div>
+      <div><kbd data-zh="空格">Space</kbd> <span data-zh="减速">ease up</span></div>
+      <div><kbd data-zh="鼠标">Mouse</kbd> <span data-zh="操控方向">steer</span> · <kbd>C</kbd> <span data-zh="切换视角">camera</span> · <kbd>I</kbd> <span data-zh="反转俯仰">invert pitch</span></div>
+      <div><kbd>P</kbd> <span data-zh="隐藏仪表">hide HUD</span> · <kbd>M</kbd> <span data-zh="静音">mute</span> · <kbd>J</kbd> <span data-zh="飞行手记">journal</span></div>
     </div>
   </div>
 </div>
 
 <script type="module">
+  import { localizePage } from './src/ui/i18n.js';
   import { startLoading, failLoading } from './src/ui/loading.js';
+  localizePage();
   startLoading();
   import('./src/main.js').catch(failLoading);
 </script>

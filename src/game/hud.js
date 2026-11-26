@@ -1,9 +1,13 @@
 // The errand's corner of the HUD: where the parcel is going (top right, in the manner of the seed
 // compass), the landing prompt, the card that comes up when a parcel is delivered, and the badge
 // for the trick. The elements live in index.html; a missing one is simply skipped.
+import { t } from '../ui/i18n.js';
+
 const $ = (id) => document.getElementById(id);
 
-export const far = (m) => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
+export const far = (m) => (m < 995
+  ? `${Math.max(10, Math.round(m / 10) * 10)}${t(' m', ' 米')}`
+  : `${(m / 1000).toFixed(1)}${t(' km', ' 公里')}`);
 
 export class Hud {
   constructor() {
@@ -15,7 +19,7 @@ export class Hud {
     this._prompt = null;
     this._cardT = 0;
     this._queue = [];
-    this._hints = new Set();
+    this._hints = new Map();
   }
 
   /** The parcel's destination (null hides the panel). */
@@ -64,13 +68,17 @@ export class Hud {
   }
 
   /** Add a line to the title screen's list of keys (once per key). */
-  hint(key, html) {
+  hint(key, english, chinese) {
     const e = this.el.keys;
     if (!e || this._hints.has(key)) return;
-    this._hints.add(key);
     const d = document.createElement('div');
-    d.innerHTML = html;
+    this._hints.set(key, { element: d, english, chinese });
+    d.innerHTML = t(english, chinese);
     e.appendChild(d);
+  }
+
+  localize() {
+    for (const { element, english, chinese } of this._hints.values()) element.innerHTML = t(english, chinese);
   }
 
   update(dt) {

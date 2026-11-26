@@ -4,6 +4,8 @@
 // Any other pad is a rest stop. The count is kept between visits.
 import { twinkle, GOLD, PETAL } from './sparks.js';
 import { far } from './hud.js';
+import { getLanguage, t } from '../ui/i18n.js';
+import { padName, padSpot } from '../ui/world-text.js';
 
 export const COURIER = {
   GOOD: 350,        // m: a "good flight" to another place. Nearer pads are passed over while there are farther ones
@@ -31,12 +33,12 @@ export class Courier {
     if (!pads.includes(this.target)) this.target = null;
     if (!pads.includes(this.last)) this.last = null;
     if (!this.target && pads.length) this.target = this._pick(null, this.game.flight.pos);
-    this._show();
+    this.refreshHud();
   }
 
-  _show() {
-    const t = this.target;
-    this.hud.job(t ? t.name : null, t ? t.spot : '', this.count);
+  refreshHud() {
+    const target = this.target, language = getLanguage();
+    this.hud.job(target ? padName(target, language) : null, target ? padSpot(target, language) : '', this.count);
     this._acc = 1;
   }
 
@@ -64,11 +66,18 @@ export class Courier {
   /** Boots on a pad. @returns true if that was the parcel's. */
   arrive(pad) {
     const g = this.game, f = g.flight;
+    const language = getLanguage(), name = padName(pad, language);
     if (pad !== this.target) {
       // a rest stop: a breather for the broom, and a reminder of where she is bound
       f.gust = Math.min(1, f.gust + COURIER.REST_GUST);
-      const t = this.target;
-      this.hud.card('rest stop', pad.name, t ? `the parcel is for ${t.name} · ${far(Math.hypot(t.pos.x - pad.pos.x, t.pos.z - pad.pos.z))}` : '', 3.4);
+      const target = this.target;
+      let sub = '';
+      if (target) {
+        const destination = padName(target, language);
+        const distance = far(Math.hypot(target.pos.x - pad.pos.x, target.pos.z - pad.pos.z));
+        sub = t(`the parcel is for ${destination} · ${distance}`, `包裹送往${destination} · 距此 ${distance}`);
+      }
+      this.hud.card(t('rest stop', '休息站'), name, sub, 3.4);
       return false;
     }
     this.count++;
@@ -84,11 +93,16 @@ export class Courier {
     const prev = this.last;
     this.last = pad;
     this.target = this._pick(pad, pad.pos, prev);
-    const t = this.target;
-    this.hud.card('delivered', pad.name, t && t !== pad
-      ? `parcel no. ${this.count} · the next is for ${t.name}, ${far(Math.hypot(t.pos.x - pad.pos.x, t.pos.z - pad.pos.z))} off`
-      : `parcel no. ${this.count}`, 4.6);
-    this._show();
+    const target = this.target;
+    const parcel = t(`parcel no. ${this.count}`, `第 ${this.count} 件包裹`);
+    let sub = parcel;
+    if (target && target !== pad) {
+      const destination = padName(target, language);
+      const distance = far(Math.hypot(target.pos.x - pad.pos.x, target.pos.z - pad.pos.z));
+      sub += t(` · the next is for ${destination}, ${distance} off`, ` · 下一件送往${destination}，距此 ${distance}`);
+    }
+    this.hud.card(t('delivered', '已送达'), name, sub, 4.6);
+    this.refreshHud();
     return true;
   }
 
