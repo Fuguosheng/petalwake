@@ -47,6 +47,10 @@ The first version, from before the towns, is still at <https://petalwake.non.io>
 
 ## Controls
 
+On a phone, rotate to landscape. Drag the left stick to bank, push up to dive or pull down to climb.
+Hold Boost or Brake with your right thumb. Tap Land near a pad, then Take off to leave.
+Flip appears after collecting ten wind seeds. Open Menu for the journal, camera, pitch, HUD and sound.
+
 | | |
 |---|---|
 | <kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> | dive, climb |
@@ -98,6 +102,10 @@ language, or English when visiting for the first time.
 It has been developed and checked in Chrome only.
 
 The loading screen counts the decoded bytes of startup assets. HTTP compression and browser caching can reduce the amount transferred. After editing startup assets, run `node tools/startup-manifest.mjs` to refresh their sizes.
+
+Phones load a separate set of baked terrain, town meshes and materials from `assets/phone/`.
+After changing their original assets, run `python tools/bake-phone.py` (NumPy and Pillow)
+to regenerate those files and `src/core/phone-assets.js`. Normal local runs and Pages builds use the baked files directly.
 
 ## 发布到 Cloudflare Pages
 

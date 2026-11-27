@@ -17,8 +17,10 @@ function pass(fragmentShader, uniforms) {
 }
 
 export class Pipeline {
-  constructor(renderer) {
+  constructor(renderer, phone = false) {
     this.renderer = renderer;
+    this.samples = phone ? 0 : 4;
+    this.phone = phone;
     this.reversed = renderer.capabilities.reversedDepthBuffer === true;
     this.scale = 1;
     this.quad = new THREE.Mesh(tri, null);
@@ -35,10 +37,10 @@ export class Pipeline {
 
     this.params = {
       exposure: 1.0,
-      blur: 1.0,          // motion blur strength
+      blur: phone ? 0 : 1.0,          // motion blur strength
       bloom: 0.085,
       distortion: 0.10,   // lens barrel
-      fringe: 0.0016,     // chromatic aberration at the edges
+      fringe: phone ? 0 : 0.0016,     // chromatic aberration at the edges
       vignette: 0.26,
       rays: 0.55,
       saturation: 1.12,
@@ -86,30 +88,34 @@ export class Pipeline {
   }
 
   setSize(w, h, pixelRatio) {
-    const W = Math.max(8, Math.round(w * pixelRatio * this.scale));
-    const H = Math.max(8, Math.round(h * pixelRatio * this.scale));
+    // Keep at least one scene sample per CSS pixel on high-density phones.
+    const density = Math.max(pixelRatio * this.scale, this.phone ? Math.min(1, pixelRatio) : 0);
+    const W = Math.max(8, Math.round(w * density));
+    const H = Math.max(8, Math.round(h * density));
     if (W === this.size.x && H === this.size.y) return;
     this.size.set(W, H);
     this.dispose();
     const depth = new THREE.DepthTexture(W, H, THREE.FloatType);
     depth.format = THREE.DepthFormat;
     this.sceneRT = new THREE.WebGLRenderTarget(W, H, {
-      type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: 4, depthBuffer: true, depthTexture: depth,
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: this.samples, depthBuffer: true, depthTexture: depth,
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
     });
     // second target: blurred world + sharp rider/particles (own depth buffer for the rider's self-occlusion)
     this.compRT = new THREE.WebGLRenderTarget(W, H, {
-      type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: 4, depthBuffer: true,
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: this.samples, depthBuffer: true,
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
     });
     this.bloom = [];
     let bw = W >> 1, bh = H >> 1;
-    for (let i = 0; i < 7 && bw > 4 && bh > 4; i++) {
+    const levels = this.phone ? 4 : 7;
+    for (let i = 0; i < levels && bw > 4 && bh > 4; i++) {
       this.bloom.push(new THREE.WebGLRenderTarget(bw, bh, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
       bw >>= 1; bh >>= 1;
     }
     this.bloomUp = this.bloom.slice(0, -1).map((rt) => rt.clone());
-    this.raysRT = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const rayDivisor = this.phone ? 4 : 2;
+    this.raysRT = new THREE.WebGLRenderTarget(Math.floor(W / rayDivisor), Math.floor(H / rayDivisor), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.uDepth.value = depth;
     this.uScene.value = this.sceneRT.texture;
   }

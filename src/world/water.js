@@ -173,9 +173,9 @@ export class Water {
     this._bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   }
 
-  renderReflection(camera, size) {
+  renderReflection(camera, size, divisor = 2) {
     if (!this.reflRT) return;
-    const w = Math.max(8, size.x >> 1), h = Math.max(8, size.y >> 1);
+    const w = Math.max(8, Math.floor(size.x / divisor)), h = Math.max(8, Math.floor(size.y / divisor));
     if (this.reflRT.width !== w || this.reflRT.height !== h) this.reflRT.setSize(w, h);
     // under water or far above there is nothing worth mirroring
     if (camera.position.y < 0.2 || camera.position.y > 900) { this.reflOn.value = 0; return; }

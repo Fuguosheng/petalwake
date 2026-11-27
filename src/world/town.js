@@ -138,7 +138,7 @@ export class Town {
   }
 
   /** Draw each town's depth from the sun, once: the sun stands still, and so do the buildings. */
-  bakeShadows() {
+  bakeShadows(maxSize = Infinity) {
     if (!this.towns.length) return;
     const r = this.renderer, sun = U.uSunDir.value;
     const reversed = r.capabilities.reversedDepthBuffer === true;
@@ -150,7 +150,7 @@ export class Town {
     const keepShadow = r.shadowMap.enabled;
     r.shadowMap.enabled = false;
     biggest.forEach((t, i) => {
-      const S = t.shadowSize;
+      const S = Math.min(t.shadowSize, maxSize);
       const depth = new THREE.DepthTexture(S, S, THREE.FloatType);
       depth.minFilter = depth.magFilter = THREE.NearestFilter;
       const rt = new THREE.WebGLRenderTarget(S, S, { depthTexture: depth, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });

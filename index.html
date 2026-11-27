@@ -2,19 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  // Use the device identity so rotating a phone or resizing a desktop window keeps its input mode.
+  if (navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone|Mobi.*Firefox/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add('phone');
+  }
+</script>
 <title data-zh="花迹随风">Petalwake</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Karla:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/ui/style.css">
 <link rel="stylesheet" href="./src/ui/journal.css">
+<link rel="stylesheet" href="./src/ui/phone.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
 </head>
 <body>
 <canvas id="view"></canvas>
+<section id="rotatePhone" aria-labelledby="rotateTitle">
+  <div class="rotate-device" aria-hidden="true"></div>
+  <h2 id="rotateTitle" lang="zh-CN">请将手机横过来</h2>
+  <p lang="en">Rotate your phone to play in landscape.</p>
+</section>
 
 <div id="hud" hidden>
   <div class="hud-tl">
@@ -42,6 +54,31 @@
   <div class="toast" id="toast"></div>
 </div>
 
+<div id="touchControls" hidden>
+  <button type="button" id="touchMenuOpen" data-zh="菜单" aria-haspopup="dialog">Menu</button>
+  <div id="touchStick" role="group" aria-labelledby="stickLabel">
+    <span class="stick-knob"></span><span id="stickLabel" data-zh="方向">Steer</span>
+  </div>
+  <div class="touch-actions">
+    <button type="button" id="touchLand" hidden><span data-zh="降落">Land</span><span data-zh="起飞" hidden>Take off</span></button>
+    <button type="button" id="touchFlip" data-zh="翻滚" hidden>Flip</button>
+    <button type="button" id="touchBrake" data-zh="减速">Brake</button>
+    <button type="button" id="touchBoost" data-zh="加速">Boost</button>
+  </div>
+</div>
+<dialog id="touchMenu" aria-labelledby="menuTitle">
+  <h2 id="menuTitle" data-zh="飞行菜单">Flight menu</h2>
+  <p data-zh="拖动左侧摇杆转向和俯仰，按住右侧按钮加速或减速。靠近降落点时，轻点「降落」。">Drag the stick to steer and pitch. Hold Boost or Brake to change speed. Tap Land near a landing pad.</p>
+  <div class="menu-actions">
+    <button type="button" id="touchJournal" data-zh="飞行手记">Journal</button>
+    <button type="button" data-command="KeyC" data-zh="切换视角">Change camera</button>
+    <button type="button" data-command="KeyI" data-zh="反转俯仰">Invert pitch</button>
+    <button type="button" data-command="KeyP" data-zh="显示／隐藏仪表">Toggle HUD</button>
+    <button type="button" data-command="KeyM" data-zh="静音／开启声音">Toggle sound</button>
+    <button type="button" id="touchResume" data-zh="继续飞行">Resume flight</button>
+  </div>
+</dialog>
+
 <div id="title" class="loading">
   <div class="title-inner">
     <p class="kicker" data-zh="一把扫帚，一座小岛，一阵好风">a broom, an island, a good wind</p>
@@ -62,6 +99,7 @@
       </div>
     </div>
     <button id="start" type="button" data-zh="起飞" hidden>Take off</button>
+    <p id="touchHint" data-zh="左手拖动摇杆控制方向，右手按住加速或减速。">Steer with your left thumb. Hold Boost or Brake with your right.</p>
     <div class="keys" id="keys" hidden>
       <div><kbd>W</kbd><kbd>S</kbd> <span data-zh="俯冲 · 爬升">dive · climb</span></div>
       <div><kbd>A</kbd><kbd>D</kbd> <span data-zh="侧倾转向">bank</span></div>
@@ -83,6 +121,10 @@
   import { startLoading, failLoading } from './src/ui/loading.js';
   localizePage();
   startLoading();
+  const portrait = matchMedia('(orientation: portrait)');
+  if (document.documentElement.classList.contains('phone') && portrait.matches) {
+    await new Promise(resolve => portrait.addEventListener('change', resolve, { once: true }));
+  }
   import('./src/main.js').catch(failLoading);
 </script>
 </body>

@@ -29,6 +29,7 @@ import { regionName } from './ui/world-text.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const params = new URLSearchParams(location.search);
+const phone = document.documentElement.classList.contains('phone');
 
 const renderer = new THREE.WebGLRenderer({
   canvas, antialias: false, alpha: false, depth: false, stencil: false,
@@ -43,16 +44,16 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const camera = new THREE.PerspectiveCamera(64, 1, 0.3, 60000);
 const world = new THREE.Scene();
-const pipeline = new Pipeline(renderer);
+const pipeline = new Pipeline(renderer, phone);
 // without a reversed depth buffer (no EXT_clip_control) pull the planes in to keep distant water stable
 if (!pipeline.reversed) { camera.near = 1.2; camera.far = 40000; camera.updateProjectionMatrix(); }
 const game = {
-  renderer, camera, world, pipeline, U, World,
+  renderer, camera, world, pipeline, U, World, phone,
   time: 0, paused: false, ready: false, state: 'title', fov: 64,
 };
 window.PW = game;
 
-let maxDpr = Number(params.get('dpr')) || 1.5;
+let maxDpr = Number(params.get('dpr')) || (phone ? 1.75 : 1.5);
 function applyFov() {
   // hold the horizontal field of view on very wide screens instead of letting it balloon
   const baseV = game.fov, hLimit = 122;
@@ -61,9 +62,11 @@ function applyFov() {
   camera.updateProjectionMatrix();
 }
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = phone ? canvas.clientWidth : window.innerWidth;
+  const h = phone ? canvas.clientHeight : window.innerHeight;
   if (!w || !h) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+  const budgetDpr = phone ? Math.max(1, Math.sqrt(1_200_000 / (w * h))) : Infinity;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr, budgetDpr);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   pipeline.setSize(w, h, dpr);
@@ -105,12 +108,12 @@ async function boot() {
   world.add(terrain.mainView.mesh);
   await tick();
 
-  const meadow = (game.meadow = new Meadow(terrain, params.get('q') || 'high'));
+  const meadow = (game.meadow = new Meadow(terrain, params.get('q') || (phone ? 'low' : 'high')));
   world.add(meadow.group);
 
   const sky = (game.sky = new Sky());
   world.add(sky.mesh);
-  const clouds = (game.clouds = new CloudBaker(renderer));
+  const clouds = (game.clouds = phone ? new CloudBaker(renderer, 2048, 512) : new CloudBaker(renderer));
   clouds.begin();
   while (!clouds.done) {
     clouds.step(2);
@@ -132,7 +135,7 @@ async function boot() {
   // the towns: buildings, their landing pads, and what the broom bumps into
   game.town = town;
   world.add(town.group);
-  town.bakeShadows();
+  town.bakeShadows(phone ? 1024 : Infinity);
   // hidden places and their treasures (their models load later, as the rider comes near)
   game.places = places;
   world.add(places.group);
@@ -156,7 +159,12 @@ async function boot() {
   $('seedTotal').textContent = seeds.total;
   game.sound = new Sound();
 
-  game.input = new Input(canvas);
+  if (phone) {
+    const { TouchInput } = await import('./player/touch-input.js');
+    game.input = new TouchInput(game);
+  } else {
+    game.input = new Input(canvas);
+  }
   const flight = (game.flight = new Flight(terrain));
   flight.river = river;
   flight.props = props;
@@ -186,7 +194,7 @@ function setupTitle() {
   function showControls() {
     for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.language === getLanguage());
     startButton.hidden = false;
-    $('keys').hidden = false;
+    $('keys').hidden = phone;
   }
 
   function refreshLanguage() {
@@ -225,11 +233,16 @@ function start() {
   game.chase.orbit = 0;                      // (the title's sidelong view swings round behind her)
   game.sound.start();
   $('title').classList.add('gone');
+  $('hud').hidden = false;
+  if (phone) {
+    $('touchControls').hidden = false;
+    game.gameplay.loadStandingRider();
+    return;
+  }
   const keys = $('keys');
   $('flightHelp').append(keys);
   keys.hidden = false;                       // also show the controls when ?play skips the title
   game.input.take('KeyH');                   // discard a keypress from before takeoff
-  $('hud').hidden = false;
   // (where the lock is refused - an embedded frame, say - the keyboard still flies the broom)
   canvas.requestPointerLock?.()?.catch?.(() => {});
 }
@@ -238,7 +251,7 @@ function start() {
 let last = 0;
 // Adaptive resolution: if the machine cannot hold the frame rate, render fewer pixels rather than
 // drop frames; climb back when there is headroom. Steps are coarse and rare (each one reallocates).
-const SCALES = [1, 0.85, 0.72, 0.6, 0.5];
+const SCALES = phone ? [1, 0.87, 0.74, 0.62] : [1, 0.85, 0.72, 0.6, 0.5];
 const auto = { i: 0, acc: 0, n: 0, hold: 3, good: 0, on: !params.has('noscale') && !params.has('debug') };
 function autoScale(rawDt) {
   if (!auto.on || rawDt > 0.25) return;          // ignore hitches (tab switches, loading)
@@ -248,9 +261,11 @@ function autoScale(rawDt) {
   auto.acc = 0; auto.n = 0;
   if (auto.hold > 0) { auto.hold--; return; }
   let next = auto.i;
-  if (avg > 1 / 48 && auto.i < SCALES.length - 1) next++;
-  else if (avg < 1 / 58 && auto.i > 0 && auto.good++ > 4) next--;
-  if (avg >= 1 / 58) auto.good = 0;
+  const slow = phone ? 1 / 30 : 1 / 48;
+  const fast = phone ? 1 / 45 : 1 / 58;
+  if (avg > slow && auto.i < SCALES.length - 1) next++;
+  else if (avg < fast && auto.i > 0 && auto.good++ > 4) next--;
+  if (avg >= fast) auto.good = 0;
   if (next !== auto.i) {
     auto.i = next; auto.hold = 2; auto.good = 0;
     pipeline.scale = SCALES[next];
@@ -264,6 +279,7 @@ function frame(now) {
   const raw = (now - last) / 1000 || 0.016;
   const dt = Math.min(raw, 0.05);
   last = now;
+  if (phone && game.input.suspended) return;
   autoScale(raw);
   if (!game.paused) step(dt);
   render(dt);
@@ -390,7 +406,7 @@ function render(dt) {
   camera.updateMatrixWorld();
   U.uCamPos.value.copy(camera.position);
   game.rider.renderShadow(pipeline.reversed);
-  game.water.renderReflection(camera, pipeline.size);
+  game.water.renderReflection(camera, pipeline.size, phone ? 4 : 2);
   game.terrain.select(game.terrain.mainView, camera);
   game.meadow.update(camera);
   game.town.update(dt, U.uTime.value, camera);

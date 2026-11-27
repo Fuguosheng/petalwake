@@ -157,7 +157,7 @@ export class Rider {
    */
   async loadStand(base = './assets/models', name = 'rider_stand') {
     const [gltf, info] = await Promise.all([
-      new GLTFLoader().loadAsync(`${base}/${name}.glb`),
+      loadAssetModel(new GLTFLoader(), `${base}/${name}.glb`),
       fetch(`${base}/${name}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     return this.setStand(gltf.scene, info);

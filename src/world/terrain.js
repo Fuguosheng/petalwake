@@ -121,7 +121,11 @@ export class Terrain {
       loadImage(`${base}/terrain/tint.png`),
       materialArrays(`${base}/textures`),
     ]);
-    return new Terrain(renderer, meta, new Uint16Array(buf), splatImg, lightImg, tintImg, mats);
+    const heights = new Uint16Array(buf);
+    if (meta.heightEncoding === 'delta16') {
+      for (let i = 1; i < heights.length; i++) heights[i] += heights[i - 1];
+    }
+    return new Terrain(renderer, meta, heights, splatImg, lightImg, tintImg, mats);
   }
 
   constructor(renderer, meta, q, splatImg, lightImg, tintImg, mats) {

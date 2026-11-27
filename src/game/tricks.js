@@ -65,7 +65,8 @@ export class Kickflip {
     this.unlocked = true;
     this.showHint();
     this.store.set('kickflip.v1', true);
-    g.toast?.(t('Kickflip unlocked: press Q', '已解锁空中翻滚，按 Q 施展'));
+    g.toast?.(g.phone ? t('Kickflip unlocked · tap Flip', '已解锁空中翻滚，轻点「翻滚」施展')
+      : t('Kickflip unlocked: press Q', '已解锁空中翻滚，按 Q 施展'));
     g.sound?.unlock?.();
   }
 

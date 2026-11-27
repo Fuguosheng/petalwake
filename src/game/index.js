@@ -59,7 +59,7 @@ export class Gameplay {
     game.kickflip = () => this.trick.start(true);
     game.padsNear = () => this.padsNear();
     this._bind();
-    this._loadStand();
+    if (!game.phone) this.loadStandingRider();
   }
 
   localize() {
@@ -68,7 +68,7 @@ export class Gameplay {
   }
 
   /** The standing rider, if the file is there (she sets the broom down and stays on it otherwise). */
-  async _loadStand() {
+  async loadStandingRider() {
     const base = './assets/models', name = this.params.get('stand') || 'rider_stand';
     try {
       // asking for a file that is not there writes an error to the console: where the server
@@ -131,6 +131,16 @@ export class Gameplay {
   _prompt(play) {
     const L = this.landing;
     let html = null;
+    if (this.game.phone) {
+      this.game.input.showActions(L, this.zone, this.trick);
+      if (play && L.state === 'approach') {
+        html = t('Hold Boost to break off the approach', '按住加速可取消降落');
+      } else if (play && this.zone && L.state === 'fly') {
+        html = esc(padName(this.zone, getLanguage()));
+      }
+      this.hud.prompt(html);
+      return;
+    }
     if (play) {
       if (L.state === 'landed') html = t('<kbd>Space</kbd> to take off', '<kbd>空格</kbd> 起飞');
       else if (L.state === 'approach' || L.state === 'settle') {
@@ -173,13 +183,14 @@ export class Gameplay {
         if (!this.playing) { this.playing = true; this.intro = 2.4; }
         if (this.intro > 0 && (this.intro -= dt) <= 0 && this.courier.target && !L.busy) {
           this.hud.card(t('a parcel for', '包裹送往'), padName(this.courier.target, getLanguage()),
-            t('follow the gold light · Space twice by a pad to land', '跟随金色光芒 · 在降落点附近连按两次空格降落'), 5);
+            g.phone ? t('Follow the gold light, then tap Land near the pad', '跟随金色光芒，靠近降落点后轻点「降落」')
+              : t('follow the gold light · Space twice by a pad to land', '跟随金色光芒 · 在降落点附近连按两次空格降落'), 5);
         }
       }
       this.beacons.update(dt, f.pos, this.zone, this.courier.target, L.pad);
       this.courier.update(dt);
-      this._prompt(play);
-    } else this.hud.prompt(null);
+    }
+    this._prompt(play && this.open.length > 0);
     this.hud.update(dt);
   }
 

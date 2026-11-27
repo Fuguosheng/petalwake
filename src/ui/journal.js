@@ -34,13 +34,19 @@ export class Journal {
     this.page = el('div', 'journal', '<div class="journal-inner"><header><p class="j-kicker"></p><h2></h2><p class="j-sum"></p></header><div class="j-list"></div><footer><kbd>J</kbd> <span></span></footer></div>');
     this.page.hidden = true;
     document.body.appendChild(this.page);
-    this.page.addEventListener('click', () => this.toggle(false));
-
-    window.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
-      if (e.code === 'KeyJ' && (this.open || this.canOpen())) this.toggle();
-      else if (e.code === 'Escape' && this.open) this.toggle(false);
-    });
+    if (game.phone) {
+      this.closeButton = el('button');
+      this.closeButton.type = 'button';
+      this.page.querySelector('footer').replaceChildren(this.closeButton);
+      this.closeButton.addEventListener('click', () => this.toggle(false));
+    } else {
+      this.page.addEventListener('click', () => this.toggle(false));
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        if (e.code === 'KeyJ' && (this.open || this.canOpen())) this.toggle();
+        else if (e.code === 'Escape' && this.open) this.toggle(false);
+      });
+    }
     this.localize();
   }
 
@@ -55,7 +61,7 @@ export class Journal {
     this.card.querySelector('.tc-kicker').textContent = t('treasure found', '发现宝物');
     this.page.querySelector('.j-kicker').textContent = t("the rider's journal", '飞行手记');
     this.page.querySelector('h2').textContent = t('Treasures of the island', '岛上的宝物');
-    this.page.querySelector('footer span').textContent = t('close', '关闭');
+    (this.closeButton ?? this.page.querySelector('footer span')).textContent = t('close', '关闭');
     this.refresh();
   }
 
