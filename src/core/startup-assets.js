@@ -2,8 +2,8 @@ import sizes from './startup-sizes.js';
 
 // Sizes and stream chunks both describe decoded file bytes, including on gzip/Brotli hosts.
 const root = new URL('../../assets/', import.meta.url);
-const files = new Map(Object.entries(sizes).map(([path, size]) => [
-  new URL(path, root).href, { size, received: 0, done: false },
+const files = new Map(Object.entries(sizes).map(([path, entry]) => [
+  new URL(path, root).href, { size: entry.size ?? entry, gzip: entry.gzip, received: 0, done: false },
 ]));
 let onProgress;
 let frame;
@@ -29,10 +29,19 @@ export function watchDownloads(callback) {
 }
 
 export async function fetchAsset(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url} (HTTP ${response.status})`);
   const file = files.get(new URL(url, document.baseURI).href);
-  if (!file || !onProgress) return response;
+  const source = file?.gzip ? new URL(file.gzip, root) : url;
+  let response = await fetch(source);
+  if (!response.ok) throw new Error(`${source} (HTTP ${response.status})`);
+  if (file && onProgress) response = await trackDownload(response, file);
+  if (file?.gzip) {
+    const decoded = response.body.pipeThrough(new DecompressionStream('gzip'));
+    return new Response(decoded, { headers: { 'Content-Type': 'application/octet-stream' } });
+  }
+  return response;
+}
+
+async function trackDownload(response, file) {
   const length = Number(response.headers.get('content-length'));
   if (length > 0 && !response.headers.has('content-encoding')) file.size = length;
 

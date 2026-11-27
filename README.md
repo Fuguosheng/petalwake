@@ -99,6 +99,12 @@ It has been developed and checked in Chrome only.
 
 The loading screen counts the decoded bytes of startup assets. HTTP compression and browser caching can reduce the amount transferred. After editing startup assets, run `node tools/startup-manifest.mjs` to refresh their sizes.
 
+## 发布到 Cloudflare Pages
+
+在项目目录运行 `npm run build:pages`，然后在 Pages 后台上传生成的 `dist` 文件夹。
+如果使用 Git 自动部署，构建命令填 `npm run build:pages`，输出目录填 `dist`。
+构建时会压缩地形和港口模型。玩家打开网页后，游戏会在加载过程中自动解压这两项资源。
+
 ## How it works
 
 Everything is vanilla JavaScript on [three.js](https://threejs.org) r187 (WebGL2), with custom

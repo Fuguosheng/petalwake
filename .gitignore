@@ -10,6 +10,8 @@ art/
 # local only
 .shots/
 .deploy/
+/dist/
+/.wrangler/
 .claude/
 .env
 .env.*
