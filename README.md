@@ -109,6 +109,8 @@ to regenerate those files and `src/core/phone-assets.js`. Normal local runs and 
 
 ### 本地双人原型 / Local two-player prototype
 
+[Petalwake 双人联机路线图 / Multiplayer roadmap](ROADMAP.md)
+
 运行 `npm ci` 安装开发依赖。用两个终端分别启动游戏和本地 WebSocket 中继。
 Run `npm ci` to install the development dependencies. Start the game and relay in separate terminals.
 
