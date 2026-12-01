@@ -69,11 +69,12 @@ export class Gameplay {
 
   /** The standing rider, if the file is there (she sets the broom down and stays on it otherwise). */
   async loadStandingRider() {
-    const base = './assets/models', name = this.params.get('stand') || 'rider_stand';
+    const custom = this.params.get('stand');
+    const base = './assets/models', name = custom || 'rider_stand';
     try {
       // asking for a file that is not there writes an error to the console: where the server
       // lists its folders (the dev server does), look before asking
-      if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      if (custom && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
         const list = await fetch(`${base}/`).then((r) => (r.ok ? r.text() : '')).catch(() => '');
         if (list && !list.includes(`${name}.glb`)) return;
       }

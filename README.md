@@ -131,12 +131,18 @@ For solo play, open `http://127.0.0.1:6280/`.
 `http://127.0.0.1:6280/?room`，选择语言并点击「创建私人房间」。复制邀请链接到第二个浏览器，
 选择「加入私人房间」。房间最多两人，短暂断线时会为原玩家保留席位 90 秒。刷新后用同一标签页
 再次点击加入即可尝试恢复席位。点击「离开房间」可以主动释放席位并继续单人飞行。
+房间面板按飞行朝向显示好友的方向和距离。点击「标记此处」可把当前位置设为集合点，
+房间里两人都能看到。任一玩家都可以更新或清除集合点，每个房间同时保留一个。
+桌面已锁定鼠标指针时，可以按 Esc 后操作房间面板。
 
 Run `npm start` and `npm run rooms:local` in separate terminals. In one browser on this computer,
 open `http://127.0.0.1:6280/?room`, choose a language and select **Create private room**.
 Copy the invitation link into a second browser and select **Join private room**. The room has two
 seats and holds a disconnected player's seat for 90 seconds. After refreshing, join again in the same
 tab to try to recover the seat. **Leave room** releases your seat and keeps you flying solo.
+The room panel shows your friend's direction relative to your heading and their distance.
+Select **Mark here** to share your current location as a meeting point. Either player can replace
+or clear it. Each room holds one point. Press Esc to release pointer lock before using the panel.
 
 The room service runs in Wrangler's local emulator at `127.0.0.1:6282`. Its configuration is
 in `server/wrangler.local.jsonc`. Update the world version in `src/net/duo-protocol.mjs` when a map

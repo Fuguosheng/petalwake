@@ -32,7 +32,13 @@
   <p id="duoStatus" role="status" hidden></p>
   <div id="roomSession" hidden>
     <p id="roomStatus" role="status"></p>
+    <div id="roomNavigation" hidden>
+      <span id="roomFriend" class="room-bearing" hidden><span aria-hidden="true">↑</span><span></span></span>
+      <span id="roomMeetingPoint" class="room-bearing" hidden><span aria-hidden="true">↑</span><span></span></span>
+    </div>
     <button id="roomCopy" type="button" data-zh="复制邀请链接" hidden>Copy invite link</button>
+    <button id="roomMark" type="button" data-zh="标记此处" hidden>Mark here</button>
+    <button id="roomClear" type="button" data-zh="清除标记" hidden>Clear marker</button>
     <button id="roomLeave" type="button" data-zh="离开房间" hidden>Leave room</button>
     <input id="roomLink" aria-label="Invite link" readonly hidden>
   </div>

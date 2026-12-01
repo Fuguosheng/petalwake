@@ -1,8 +1,9 @@
 import { t } from '../ui/i18n.js';
+import { far } from '../game/hud.js';
 import { DuoView } from './local-duo.js';
 import {
   HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT, PROTOCOL_VERSION, RECONNECT_WINDOW, WORLD_VERSION,
-  isSecret, parseInvite, randomSecret,
+  isSecret, parseInvite, randomSecret, validWorldPosition,
 } from './duo-protocol.mjs';
 
 const STORAGE_KEY = 'petalwake.room.v1';
@@ -30,8 +31,15 @@ export class PrivateDuo extends DuoView {
     this.panel = document.getElementById('roomSession');
     this.status = document.getElementById('roomStatus');
     this.copy = document.getElementById('roomCopy');
+    this.mark = document.getElementById('roomMark');
+    this.clearMarker = document.getElementById('roomClear');
     this.leave = document.getElementById('roomLeave');
     this.link = document.getElementById('roomLink');
+    this.navigation = document.getElementById('roomNavigation');
+    this.friend = document.getElementById('roomFriend');
+    this.meetingPoint = document.getElementById('roomMeetingPoint');
+    this.marker = null;
+    this.navigationAt = 0;
     this.link.setAttribute('aria-label', t('Invite link', '邀请链接'));
     this.events = new AbortController();
     this.retryStep = 0;
@@ -39,6 +47,8 @@ export class PrivateDuo extends DuoView {
     this.ended = false;
     const options = { signal: this.events.signal };
     this.copy.addEventListener('click', () => this.copyInvite(), options);
+    this.mark.addEventListener('click', () => this.sendMarker(game.flight.pos.toArray()), options);
+    this.clearMarker.addEventListener('click', () => this.sendMarker(null), options);
     this.leave.addEventListener('click', () => this.leaveRoom(), options);
     this.panel.addEventListener('keydown', (event) => event.stopPropagation(), options);
     window.addEventListener('online', () => this.wake(), options);
@@ -47,6 +57,10 @@ export class PrivateDuo extends DuoView {
     this.heartbeat = setInterval(() => this.wake(), HEARTBEAT_INTERVAL);
     this.panel.hidden = false;
     this.leave.hidden = false;
+    this.panelSize = new ResizeObserver(() => {
+      this.panel.parentElement.style.setProperty('--room-panel-height', `${this.panel.offsetHeight}px`);
+    });
+    this.panelSize.observe(this.panel);
     this.show('Opening a private room…', '正在打开私人房间…');
     this.begin().catch(() => this.fail('offline'));
   }
@@ -144,9 +158,12 @@ export class PrivateDuo extends DuoView {
         this.seat.joining = false;
         this.saveSeat();
         this.copy.hidden = false;
+        this.mark.hidden = !Object.hasOwn(message, 'marker');
+        this.setMarker(message.marker ?? null);
         break;
       case 'presence':
         this.setPresence(message.count);
+        this.refreshNavigation();
         if (this.count === 2) this.show('Flying together', '正在与好友飞行');
         else if (message.reserved) this.show('Waiting for your friend to reconnect…', '正在等待好友重新连接…');
         else this.show('Waiting for an invited friend', '等待收到邀请的好友');
@@ -156,7 +173,50 @@ export class PrivateDuo extends DuoView {
         else this.fail(message.reason);
         break;
       case 'pose': this.receivePose(message); break;
+      case 'marker': this.setMarker(message.position); break;
     }
+  }
+
+  sendMarker(position) {
+    if (!this.mark.hidden && this.socket?.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify({ type: 'marker', position }));
+    }
+  }
+
+  setMarker(position) {
+    if (position !== null && !validWorldPosition(position)) return;
+    this.marker = position && { x: position[0], y: position[1], z: position[2] };
+    this.clearMarker.hidden = this.mark.hidden || !this.marker;
+    this.refreshNavigation();
+  }
+
+  showBearing(element, label, target) {
+    element.hidden = !target;
+    if (!target) return;
+    const { pos, yaw } = this.game.flight;
+    const dx = target.x - pos.x, dy = target.y - pos.y, dz = target.z - pos.z;
+    const horizontal = Math.hypot(dx, dz), distance = Math.hypot(horizontal, dy);
+    const arrow = element.firstElementChild;
+    arrow.hidden = horizontal < 5;
+    if (!arrow.hidden) arrow.style.transform = `rotate(${(Math.atan2(dx, -dz) - yaw) * 180 / Math.PI}deg)`;
+    const range = distance < 5 ? t('nearby', '就在附近') : far(distance);
+    const elevation = horizontal < 5 && distance >= 5 ? (dy > 0 ? t(' above', ' 上方') : t(' below', ' 下方')) : '';
+    const text = `${label} · ${range}${elevation}`;
+    if (element.lastElementChild.textContent !== text) element.lastElementChild.textContent = text;
+  }
+
+  refreshNavigation() {
+    const other = this.remote?.group;
+    this.showBearing(this.friend, t('Friend', '好友'), other?.visible ? other.position : null);
+    this.showBearing(this.meetingPoint, t('Meeting point', '集合点'), this.marker);
+    this.navigation.hidden = this.friend.hidden && this.meetingPoint.hidden;
+  }
+
+  frame(now) {
+    super.frame(now);
+    if (now < this.navigationAt) return;
+    this.navigationAt = now + 125;
+    this.refreshNavigation();
   }
 
   wake() {
@@ -172,6 +232,8 @@ export class PrivateDuo extends DuoView {
 
   reconnect() {
     this.setPresence(0);
+    this.mark.hidden = this.clearMarker.hidden = true;
+    this.refreshNavigation();
     this.retryUntil ??= Date.now() + RECONNECT_WINDOW;
     const remaining = this.retryUntil - Date.now();
     if (remaining <= 0) { this.fail('expired'); return; }
@@ -201,12 +263,15 @@ export class PrivateDuo extends DuoView {
     clearInterval(this.heartbeat);
     clearTimeout(this.retry);
     this.events.abort();
+    this.panelSize.disconnect();
+    this.panel.parentElement.style.removeProperty('--room-panel-height');
     const socket = this.socket;
     this.socket = null;
     socket?.close();
     this.disposeView();
     this.game.duo = null;
-    this.copy.hidden = this.leave.hidden = this.link.hidden = true;
+    this.copy.hidden = this.leave.hidden = this.link.hidden = this.navigation.hidden = true;
+    this.mark.hidden = this.clearMarker.hidden = true;
     if (this.seat) {
       try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* tab storage may be blocked */ }
     }

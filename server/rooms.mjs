@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   HEARTBEAT_TIMEOUT, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, RECONNECT_WINDOW, WORLD_VERSION,
-  isSecret, randomSecret, validSnapshot,
+  isSecret, randomSecret, validSnapshot, validWorldPosition,
 } from '../src/net/duo-protocol.mjs';
 
 const ORIGINS = new Set(['http://127.0.0.1:6280', 'http://localhost:6280']);
@@ -77,6 +77,7 @@ export class FlightRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.lastPoseAt = new WeakMap();
+    this.lastMarkerAt = new WeakMap();
     this.ctx.blockConcurrencyWhile(async () => {
       this.room = await this.ctx.storage.get('room');
       this.alarmAt = await this.ctx.storage.getAlarm() ?? Infinity;
@@ -139,9 +140,26 @@ export class FlightRoom extends DurableObject {
       send(socket, { type: 'pong' });
       return;
     }
+    if (message?.type === 'marker') {
+      if (message.position === null || validWorldPosition(message.position)) await this.updateMarker(socket, message.position);
+      return;
+    }
     if (!validSnapshot(message) || now - (this.lastPoseAt.get(socket) ?? -Infinity) < 45) return;
     this.lastPoseAt.set(socket, now);
     for (const peer of this.connections()) if (peer !== socket) send(peer, message);
+  }
+
+  updateMarker(socket, position) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const now = Date.now();
+      const member = socket.deserializeAttachment();
+      if (!this.room || !member?.id || member.deadline <= now || socket.readyState !== WebSocket.OPEN) return;
+      if (now - (this.lastMarkerAt.get(socket) ?? -Infinity) < 250) return;
+      this.lastMarkerAt.set(socket, now);
+      this.room.marker = position;
+      await this.ctx.storage.put('room', this.room);
+      for (const peer of this.connections()) send(peer, { type: 'marker', position });
+    });
   }
 
   async authenticate(socket, message) {
@@ -168,7 +186,7 @@ export class FlightRoom extends DurableObject {
       member.until = null;
       socket.serializeAttachment({ id: member.id, deadline: now + HEARTBEAT_TIMEOUT });
       await this.reconcile(now, true);
-      send(socket, { type: 'ready', playerId: member.id });
+      send(socket, { type: 'ready', playerId: member.id, marker: this.room.marker ?? null });
       this.announce();
     });
   }

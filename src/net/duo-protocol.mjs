@@ -30,9 +30,13 @@ function rotation(value) {
   return finiteArray(value, 4, 1.01) && Math.abs(Math.hypot(...value) - 1) < 0.02;
 }
 
+export function validWorldPosition(position) {
+  return finiteArray(position, 3, 50000);
+}
+
 export function validSnapshot(s) {
   return s?.type === 'pose' && Number.isFinite(s.time) && s.time >= 0
-    && finiteArray(s.position, 3, 50000) && rotation(s.rotation)
+    && validWorldPosition(s.position) && rotation(s.rotation)
     && Number.isFinite(s.speed) && s.speed >= 0 && s.speed <= 250 && ACTIONS.has(s.action)
     && typeof s.standing === 'boolean' && Number.isFinite(s.height) && Math.abs(s.height) <= 16
     && Number.isFinite(s.scaleY) && s.scaleY >= 0.25 && s.scaleY <= 4 && rotation(s.lean)
