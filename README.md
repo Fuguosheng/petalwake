@@ -107,6 +107,24 @@ Phones load a separate set of baked terrain, town meshes and materials from `ass
 After changing their original assets, run `python tools/bake-phone.py` (NumPy and Pillow)
 to regenerate those files and `src/core/phone-assets.js`. Normal local runs and Pages builds use the baked files directly.
 
+### 本地双人原型 / Local two-player prototype
+
+运行 `npm ci` 安装开发依赖。用两个终端分别启动游戏和本地 WebSocket 中继。
+Run `npm ci` to install the development dependencies. Start the game and relay in separate terminals.
+
+```bash
+npm start
+npm run duo:local
+```
+
+在同一台电脑的两个浏览器中打开 `http://127.0.0.1:6280/?duo`，选择语言并点击「起飞」。
+第二个浏览器起飞后，双方可以看到彼此的飞行和降落。关闭页面会释放一个席位。
+单人测试直接打开 `http://127.0.0.1:6280/`。
+
+Open `http://127.0.0.1:6280/?duo` in two browsers on the same computer, choose a language and
+take off in both. Both players can see each other fly and land. Closing a page frees its seat.
+For solo play, open `http://127.0.0.1:6280/`.
+
 ## 发布到 Cloudflare Pages
 
 在项目目录运行 `npm run build:pages`，然后在 Pages 后台上传生成的 `dist` 文件夹。

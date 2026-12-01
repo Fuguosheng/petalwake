@@ -203,6 +203,28 @@ export class Rider {
     return this.standing;
   }
 
+  /** Share the loaded geometry and textures, but give the copy its own animated material. */
+  cloneVisual(standing) {
+    const asset = standing ? this.standing : this;
+    if (!asset) return null;
+    const model = asset.model.clone();
+    const uniforms = {
+      uRiderTime: { value: 0 },
+      uRiderWind: { value: 0 },
+      uLanternPivot: asset.uniforms.uLanternPivot,
+      uLantern: { value: new THREE.Vector2() },
+    };
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = false;
+      object.receiveShadow = false;
+      object.frustumCulled = true;
+      object.material = object.material.clone();
+      this._patch(object.material, !!object.geometry.attributes._wind, uniforms);
+    });
+    return { model, uniforms };
+  }
+
   /** @param flight Flight state. */
   update(dt, time, flight, terrain) {
     const g = this.group;

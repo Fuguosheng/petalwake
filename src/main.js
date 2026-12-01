@@ -30,6 +30,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const params = new URLSearchParams(location.search);
 const phone = document.documentElement.classList.contains('phone');
+const localDuo = params.has('duo') && ['localhost', '127.0.0.1'].includes(location.hostname);
 
 const renderer = new THREE.WebGLRenderer({
   canvas, antialias: false, alpha: false, depth: false, stencil: false,
@@ -234,6 +235,12 @@ function start() {
   game.sound.start();
   $('title').classList.add('gone');
   $('hud').hidden = false;
+  if (localDuo) import('./net/local-duo.js').then(({ LocalDuo }) => {
+    game.duo = new LocalDuo(game, $('duoStatus'));
+  }).catch((error) => {
+    console.error(error);
+    toast(t('Local co-op could not start', '本地联机未能启动'));
+  });
   if (phone) {
     $('touchControls').hidden = false;
     game.gameplay.loadStandingRider();
@@ -282,6 +289,7 @@ function frame(now) {
   if (phone && game.input.suspended) return;
   autoScale(raw);
   if (!game.paused) step(dt);
+  game.duo?.frame(now);
   render(dt);
 }
 
