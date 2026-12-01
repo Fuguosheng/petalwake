@@ -125,6 +125,23 @@ Open `http://127.0.0.1:6280/?duo` in two browsers on the same computer, choose a
 take off in both. Both players can see each other fly and land. Closing a page frees its seat.
 For solo play, open `http://127.0.0.1:6280/`.
 
+### 本地私人房间 / Local private rooms
+
+在两个终端分别运行 `npm start` 和 `npm run rooms:local`。在本机浏览器打开
+`http://127.0.0.1:6280/?room`，选择语言并点击「创建私人房间」。复制邀请链接到第二个浏览器，
+选择「加入私人房间」。房间最多两人，短暂断线时会为原玩家保留席位 90 秒。刷新后用同一标签页
+再次点击加入即可尝试恢复席位。点击「离开房间」可以主动释放席位并继续单人飞行。
+
+Run `npm start` and `npm run rooms:local` in separate terminals. In one browser on this computer,
+open `http://127.0.0.1:6280/?room`, choose a language and select **Create private room**.
+Copy the invitation link into a second browser and select **Join private room**. The room has two
+seats and holds a disconnected player's seat for 90 seconds. After refreshing, join again in the same
+tab to try to recover the seat. **Leave room** releases your seat and keeps you flying solo.
+
+The room service runs in Wrangler's local emulator at `127.0.0.1:6282`. Its configuration is
+in `server/wrangler.local.jsonc`. Update the world version in `src/net/duo-protocol.mjs` when a map
+or collision-data change makes room clients incompatible.
+
 ## 发布到 Cloudflare Pages
 
 在项目目录运行 `npm run build:pages`，然后在 Pages 后台上传生成的 `dist` 文件夹。

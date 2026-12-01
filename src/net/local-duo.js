@@ -1,10 +1,10 @@
 import { Group, Quaternion, Vector3, MathUtils } from 'three';
 import { t } from '../ui/i18n.js';
+import { MAX_MESSAGE_BYTES, validSnapshot } from './duo-protocol.mjs';
 
 const SEND_INTERVAL = 100;
 const INTERPOLATION_DELAY = 150;
 const STALE_AFTER = 1500;
-const ACTIONS = new Set(['fly', 'slow', 'approach', 'settle', 'dismount', 'landed', 'mount', 'launch']);
 
 function readSnapshot(rider, flight, landing, now) {
   const standing = Boolean(rider.standing?.root.visible);
@@ -19,23 +19,6 @@ function readSnapshot(rider, flight, landing, now) {
     lean: visual.quaternion.toArray(), wind: uniforms.uRiderWind.value,
     lantern: uniforms.uLantern.value.toArray(),
   };
-}
-
-function finiteArray(value, size, limit) {
-  return Array.isArray(value) && value.length === size
-    && value.every((item) => Number.isFinite(item) && Math.abs(item) <= limit);
-}
-
-function rotation(value) {
-  return finiteArray(value, 4, 1.01) && Math.abs(Math.hypot(...value) - 1) < 0.02;
-}
-
-function validSnapshot(s) {
-  return Number.isFinite(s.time) && finiteArray(s.position, 3, 50000) && rotation(s.rotation)
-    && Number.isFinite(s.speed) && s.speed >= 0 && s.speed <= 250 && ACTIONS.has(s.action)
-    && typeof s.standing === 'boolean' && Number.isFinite(s.height) && Math.abs(s.height) <= 16
-    && Number.isFinite(s.scaleY) && s.scaleY >= 0.25 && s.scaleY <= 4 && rotation(s.lean)
-    && Number.isFinite(s.wind) && s.wind >= 0 && s.wind <= 4 && finiteArray(s.lantern, 2, 4);
 }
 
 class RemoteRider {
@@ -89,32 +72,26 @@ class RemoteRider {
   }
 }
 
-export class LocalDuo {
-  constructor(game, status) {
+export class DuoView {
+  constructor(game) {
     this.game = game;
-    this.status = status;
     this.count = 0;
-    this.lastSent = -Infinity;
     this.remote = null;
+    this.socket = null;
     this.samples = [];
-    this.resetSamples();
-    this.show('Connecting to local co-op…', '正在连接本地联机…');
-
-    this.socket = new WebSocket('ws://127.0.0.1:6281/duo');
-    this.socket.addEventListener('message', (event) => this.receive(event.data));
-    this.socket.addEventListener('close', (event) => {
-      this.count = 0;
-      this.remote?.dispose();
-      this.remote = null;
-      this.resetSamples();
-      if (event.code === 1008) this.show('Local room full', '本地房间已满');
-      else this.show('Local co-op offline · refresh to retry', '本地联机已断开 · 刷新后重试');
-    });
+    this.setPresence(0);
   }
 
-  show(english, chinese) {
-    this.status.textContent = t(english, chinese);
-    this.status.hidden = false;
+  setPresence(count) {
+    this.count = count;
+    this.resetSamples();
+    this.lastSent = -Infinity;
+  }
+
+  disposeView() {
+    this.setPresence(0);
+    this.remote?.dispose();
+    this.remote = null;
   }
 
   resetSamples() {
@@ -124,18 +101,8 @@ export class LocalDuo {
     if (this.remote) this.remote.group.visible = false;
   }
 
-  receive(text) {
-    let message;
-    try { message = JSON.parse(text); } catch { return; }
-    if (message?.type === 'presence') {
-      this.count = message.count;
-      this.resetSamples();
-      this.lastSent = -Infinity;
-      if (this.count === 2) this.show('Flying together', '正在与好友飞行');
-      else this.show('Waiting for a second browser', '等待第二个浏览器加入');
-      return;
-    }
-    if (this.count !== 2 || message?.type !== 'pose' || !validSnapshot(message)) return;
+  receivePose(message) {
+    if (this.count !== 2 || !validSnapshot(message)) return;
 
     const now = performance.now();
     if (now - this.lastReceived >= STALE_AFTER) this.resetSamples();
@@ -149,7 +116,7 @@ export class LocalDuo {
 
   frame(now) {
     const g = this.game;
-    if (this.count === 2 && this.socket.readyState === WebSocket.OPEN && this.socket.bufferedAmount < 1024
+    if (this.count === 2 && this.socket?.readyState === WebSocket.OPEN && this.socket.bufferedAmount < MAX_MESSAGE_BYTES
       && !g.paused && !document.hidden && now - this.lastSent >= SEND_INTERVAL) {
       this.socket.send(JSON.stringify(readSnapshot(g.rider, g.flight, g.gameplay.landing, now)));
       this.lastSent = now;
@@ -166,5 +133,37 @@ export class LocalDuo {
     const blend = a === b ? 0 : MathUtils.clamp((displayTime - a.time) / (b.time - a.time), 0, 1);
     this.remote ??= new RemoteRider(g.rider, g.pipeline.overlay);
     this.remote.draw(a, b, blend, g.time);
+  }
+}
+
+export class LocalDuo extends DuoView {
+  constructor(game, status) {
+    super(game);
+    this.status = status;
+    this.show('Connecting to local co-op…', '正在连接本地联机…');
+    this.socket = new WebSocket('ws://127.0.0.1:6281/duo');
+    this.socket.addEventListener('message', (event) => this.receive(event.data));
+    this.socket.addEventListener('close', (event) => {
+      this.disposeView();
+      if (event.code === 1008) this.show('Local room full', '本地房间已满');
+      else this.show('Local co-op offline · refresh to retry', '本地联机已断开 · 刷新后重试');
+    });
+  }
+
+  show(english, chinese) {
+    this.status.textContent = t(english, chinese);
+    this.status.hidden = false;
+  }
+
+  receive(text) {
+    let message;
+    try { message = JSON.parse(text); } catch { return; }
+    if (message?.type !== 'presence') {
+      this.receivePose(message);
+      return;
+    }
+    this.setPresence(message.count);
+    if (this.count === 2) this.show('Flying together', '正在与好友飞行');
+    else this.show('Waiting for a second browser', '等待第二个浏览器加入');
   }
 }

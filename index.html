@@ -30,6 +30,12 @@
 
 <div id="hud" hidden>
   <p id="duoStatus" role="status" hidden></p>
+  <div id="roomSession" hidden>
+    <p id="roomStatus" role="status"></p>
+    <button id="roomCopy" type="button" data-zh="复制邀请链接" hidden>Copy invite link</button>
+    <button id="roomLeave" type="button" data-zh="离开房间" hidden>Leave room</button>
+    <input id="roomLink" aria-label="Invite link" readonly hidden>
+  </div>
   <div class="hud-tl">
     <div class="seeds"><span class="seeds-icon"></span><span id="seedCount">0</span><span class="seeds-of">/ <span id="seedTotal">0</span></span>
       <span class="compass" id="compass" title="nearest wind seed" data-zh-title="最近的风之种"><svg viewBox="-12 -12 24 24" width="22" height="22"><path d="M0 -9 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></svg><span id="seedDist"></span></span>
@@ -101,6 +107,7 @@
     </div>
     <button id="start" type="button" data-zh="起飞" hidden>Take off</button>
     <p id="touchHint" data-zh="左手拖动摇杆控制方向，右手按住加速或减速。">Steer with your left thumb. Hold Boost or Brake with your right.</p>
+    <button id="roomStart" type="button" data-zh="创建私人房间" hidden>Create private room</button>
     <div class="keys" id="keys" hidden>
       <div><kbd>W</kbd><kbd>S</kbd> <span data-zh="俯冲 · 爬升">dive · climb</span></div>
       <div><kbd>A</kbd><kbd>D</kbd> <span data-zh="侧倾转向">bank</span></div>

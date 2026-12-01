@@ -30,7 +30,9 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 const params = new URLSearchParams(location.search);
 const phone = document.documentElement.classList.contains('phone');
-const localDuo = params.has('duo') && ['localhost', '127.0.0.1'].includes(location.hostname);
+const loopback = ['localhost', '127.0.0.1'].includes(location.hostname);
+const localRoom = loopback && params.has('room');
+const localDuo = loopback && !localRoom && params.has('duo');
 
 const renderer = new THREE.WebGLRenderer({
   canvas, antialias: false, alpha: false, depth: false, stencil: false,
@@ -191,10 +193,16 @@ function setupTitle() {
   const chooser = $('language');
   const buttons = chooser.querySelectorAll('button');
   const startButton = $('start');
+  const roomButton = $('roomStart');
 
   function showControls() {
     for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.language === getLanguage());
     startButton.hidden = false;
+    if (localRoom) {
+      const invited = new URLSearchParams(location.hash.slice(1)).has('invite');
+      roomButton.textContent = invited ? t('Join private room', '加入私人房间') : t('Create private room', '创建私人房间');
+      roomButton.hidden = false;
+    }
     $('keys').hidden = phone;
   }
 
@@ -223,10 +231,17 @@ function setupTitle() {
       if (firstChoice) startButton.focus();
     });
   }
-  startButton.addEventListener('click', start);
+  startButton.addEventListener('click', () => start());
+  if (localRoom) roomButton.addEventListener('click', () => {
+    start(false);
+    import('./net/private-duo.js').then(({ PrivateDuo }) => new PrivateDuo(game)).catch((error) => {
+      console.error(error);
+      toast(t('The local room could not start', '本地房间未能启动'));
+    });
+  });
 }
 
-function start() {
+function start(lockPointer = true) {
   if (game.state === 'play') return;
   game.state = 'play';
   game.input.enabled = true;
@@ -251,7 +266,7 @@ function start() {
   keys.hidden = false;                       // also show the controls when ?play skips the title
   game.input.take('KeyH');                   // discard a keypress from before takeoff
   // (where the lock is refused - an embedded frame, say - the keyboard still flies the broom)
-  canvas.requestPointerLock?.()?.catch?.(() => {});
+  if (lockPointer) canvas.requestPointerLock?.()?.catch?.(() => {});
 }
 
 // ---------------------------------------------------------------------------------- loop

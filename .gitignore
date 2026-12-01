@@ -12,6 +12,7 @@ art/
 .deploy/
 /dist/
 /.wrangler/
+/server/.wrangler/
 .claude/
 .env
 .env.*
