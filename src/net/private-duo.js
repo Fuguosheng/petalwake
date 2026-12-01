@@ -12,7 +12,8 @@ const MESSAGES = {
   invite: ['This invitation is invalid', '邀请链接无效'],
   expired: ['The room or your seat has expired', '房间或你的席位已过期'],
   version: ['Game version mismatch · refresh both browsers', '游戏版本不一致 · 请刷新两个浏览器'],
-  offline: ['The local room service is unavailable', '本地房间服务不可用'],
+  offline: ['The room service is unavailable', '房间服务不可用'],
+  rate_limited: ['Too many rooms created. Try again in a minute.', '创建房间过于频繁，请一分钟后再试。'],
   replaced: ['This seat is open in another tab', '此席位已在另一个标签页打开'],
 };
 
@@ -87,6 +88,7 @@ export class PrivateDuo extends DuoView {
       this.seat = savedSeat(code.roomId) ?? { ...code, resume, joining: true };
     } else {
       const response = await this.post('/rooms', resume);
+      if (response.status === 429) { this.fail('rate_limited'); return; }
       if (!response.ok) throw Error('Room creation failed');
       const room = await response.json();
       if (!isSecret(room.roomId) || !isSecret(room.invite)) throw Error('Invalid room');

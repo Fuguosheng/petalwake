@@ -4,7 +4,6 @@ import {
   isSecret, randomSecret, validSnapshot, validWorldPosition,
 } from '../src/net/duo-protocol.mjs';
 
-const ORIGINS = new Set(['http://127.0.0.1:6280', 'http://localhost:6280']);
 const AUTH_WINDOW = 5_000;
 const EMPTY_WINDOW = 600_000;
 const encoder = new TextEncoder();
@@ -14,9 +13,27 @@ function json(value, status = 200) {
 }
 
 async function sessionBody(request) {
-  const value = await request.text();
-  if (value.length > MAX_MESSAGE_BYTES) return null;
-  try { return JSON.parse(value); } catch { return null; }
+  if (!request.body || Number(request.headers.get('Content-Length')) > MAX_MESSAGE_BYTES) return null;
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(MAX_MESSAGE_BYTES);
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > bytes.length - size) {
+        await reader.cancel();
+        return null;
+      }
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 async function digest(value) {
@@ -35,9 +52,37 @@ function reject(socket, reason) {
 
 export default {
   fetch(request, env) {
-    return handleRooms(request, env, ORIGINS.has(request.headers.get('Origin')));
+    const origin = request.headers.get('Origin');
+    const allowed = origin && env.ROOM_ORIGINS?.split(',').some((entry) => entry.trim() === origin);
+    return handleRooms(request, env, allowed);
   },
 };
+
+async function roomPost(request, env, existingRoomId) {
+  const body = await sessionBody(request);
+  if (!isSecret(body?.resume)) return json({ error: 'invalid_session' }, 400);
+  if (existingRoomId) {
+    return env.ROOMS.getByName(existingRoomId).fetch('https://room/leave', {
+      method: 'POST', body: JSON.stringify({ secret: await digest(body.resume) }),
+    });
+  }
+
+  if (env.ROOM_CREATIONS) {
+    const key = 'petalwake-create:' + (request.headers.get('CF-Connecting-IP') || 'unknown');
+    const { success } = await env.ROOM_CREATIONS.limit({ key });
+    if (!success) {
+      const response = json({ error: 'rate_limited' }, 429);
+      response.headers.set('Retry-After', '60');
+      return response;
+    }
+  }
+  const roomId = randomSecret();
+  const invite = randomSecret();
+  const result = await env.ROOMS.getByName(roomId).fetch('https://room/create', {
+    method: 'POST', body: JSON.stringify({ secret: await digest(body.resume), invite: await digest(invite) }),
+  });
+  return result.ok ? json({ roomId, invite }, 201) : result;
+}
 
 export async function handleRooms(request, env, allowed) {
   if (!allowed) return json({ error: 'origin' }, 403);
@@ -56,17 +101,7 @@ export async function handleRooms(request, env, allowed) {
 
   let response = json({ error: 'not_found' }, 404);
   if (request.method === 'POST' && (pathname === '/rooms' || match?.[2] === 'leave')) {
-    const body = await sessionBody(request);
-    if (!isSecret(body?.resume)) response = json({ error: 'invalid_session' }, 400);
-    else {
-      const creating = pathname === '/rooms';
-      const roomId = creating ? randomSecret() : match[1];
-      const invite = creating ? randomSecret() : undefined;
-      const result = await env.ROOMS.getByName(roomId).fetch(`https://room/${creating ? 'create' : 'leave'}`, {
-        method: 'POST', body: JSON.stringify({ secret: await digest(body.resume), invite: invite && await digest(invite) }),
-      });
-      response = creating && result.ok ? json({ roomId, invite }, 201) : result;
-    }
+    response = await roomPost(request, env, match?.[1]);
   }
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(cors)) headers.set(key, value);

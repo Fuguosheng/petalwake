@@ -32,9 +32,10 @@ const params = new URLSearchParams(location.search);
 const phone = document.documentElement.classList.contains('phone');
 const loopback = ['localhost', '127.0.0.1'].includes(location.hostname);
 const preview = document.querySelector('meta[name="petalwake-room-preview"]')?.content === '/__rooms';
-const roomApi = preview ? '/__rooms' : loopback ? 'http://127.0.0.1:6282' : null;
-const localRoom = roomApi && params.has('room');
-const localDuo = loopback && !localRoom && params.has('duo');
+const deployedRoomApi = preview ? null : document.querySelector('meta[name="petalwake-rooms-api"]')?.content;
+const localRoomApi = preview ? '/__rooms' : loopback ? 'http://127.0.0.1:6282' : null;
+const roomApi = deployedRoomApi || (params.has('room') ? localRoomApi : null);
+const localDuo = loopback && !roomApi && params.has('duo');
 
 const renderer = new THREE.WebGLRenderer({
   canvas, antialias: false, alpha: false, depth: false, stencil: false,
@@ -200,7 +201,7 @@ function setupTitle() {
   function showControls() {
     for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.language === getLanguage());
     startButton.hidden = false;
-    if (localRoom) {
+    if (roomApi) {
       const invited = new URLSearchParams(location.hash.slice(1)).has('invite');
       roomButton.textContent = invited ? t('Join private room', '加入私人房间') : t('Create private room', '创建私人房间');
       roomButton.hidden = false;
@@ -234,11 +235,11 @@ function setupTitle() {
     });
   }
   startButton.addEventListener('click', () => start());
-  if (localRoom) roomButton.addEventListener('click', () => {
+  if (roomApi) roomButton.addEventListener('click', () => {
     start(false);
     import('./net/private-duo.js').then(({ PrivateDuo }) => new PrivateDuo(game, roomApi)).catch((error) => {
       console.error(error);
-      toast(t('The local room could not start', '本地房间未能启动'));
+      toast(t('The private room could not start', '私人房间未能启动'));
     });
   });
 }

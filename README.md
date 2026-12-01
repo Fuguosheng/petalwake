@@ -16,7 +16,9 @@ beacon stand out in the meadows. A quarter of the buildings have somewhere high 
 tower gallery, a roof terrace, a lighthouse walk. Land there to deliver the parcel you are
 carrying and pick up the next.
 
-**Play it: <https://petalwake.non.io/v2>** (a desktop browser with WebGL2; the first load is about 95 MB).
+**双人联机 / Play with a friend** · [Petalwake](https://petalwake.isonia.hidns.cc/)
+
+Upstream game: <https://petalwake.non.io/v2> (a desktop browser with WebGL2; the first load is about 95 MB).
 The first version, from before the towns, is still at <https://petalwake.non.io>.
 
 ![Sprinting over the meadow with petals wound into the wake](screenshots/meadow_wake.jpg)
@@ -167,9 +169,16 @@ the game displays a link to copy manually. Open the page without `?room` for sol
 
 ## 发布到 Cloudflare Pages
 
-在项目目录运行 `npm run build:pages`，然后在 Pages 后台上传生成的 `dist` 文件夹。
-如果使用 Git 自动部署，构建命令填 `npm run build:pages`，输出目录填 `dist`。
-构建时会压缩地形和港口模型。玩家打开网页后，游戏会在加载过程中自动解压这两项资源。
+房间服务使用独立 Worker 和一个 SQLite Durable Object 类。先从项目目录发布服务，再把 Wrangler 输出的 HTTPS 服务地址设置为环境变量 `PETALWAKE_ROOMS_API`。该值只包含协议和主机名。
+
+```powershell
+npx wrangler@4.168.0 deploy --config server/wrangler.production.jsonc
+$env:PETALWAKE_ROOMS_API = 'https://petalwake-rooms.h3623433050.workers.dev'
+npm run build:pages
+npx wrangler@4.168.0 pages deploy dist --project-name isonia-petalwake --branch main
+```
+
+构建会把房间服务地址写入首页，同时压缩地形和港口模型。不设置 `PETALWAKE_ROOMS_API` 时构建单人版。生产 Worker 的 `ROOM_ORIGINS` 列出可建房和连接的游戏域名。玩家在首页选择语言后，可直接起飞，或创建私人房间并把邀请链接发给好友。
 
 ## How it works
 

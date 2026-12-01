@@ -5,6 +5,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { writeStartupManifest } from './startup-manifest.mjs';
 
+const roomApi = process.env.PETALWAKE_ROOMS_API?.trim();
+let roomOrigin;
+if (roomApi) {
+  let url;
+  try { url = new URL(roomApi); } catch { /* invalid origin */ }
+  if (url?.protocol !== 'https:' || url.href !== `${url.origin}/`) {
+    throw new Error('PETALWAKE_ROOMS_API must be an HTTPS origin, such as https://rooms.example.com.');
+  }
+  roomOrigin = url.origin.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+}
+
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const output = join(root, 'dist');
 const stagingRoot = join(root, '.deploy');
@@ -43,6 +54,13 @@ function copyEntry(relative) {
 
 try {
   for (const entry of ['index.html', 'LICENSE', 'src', 'assets', 'vendor']) copyEntry(entry);
+  if (roomOrigin) {
+    const index = join(stage, 'index.html');
+    const html = readFileSync(index, 'utf8');
+    const placeholder = '<meta name="petalwake-rooms-api" content="">';
+    if (!html.includes(placeholder)) throw new Error('The room API meta tag is missing from index.html.');
+    writeFileSync(index, html.replace(placeholder, () => `<meta name="petalwake-rooms-api" content="${roomOrigin}">`));
+  }
   writeStartupManifest(pathToFileURL(stage + sep), packed);
   // Replace the previous build only after the new assets and manifest are complete.
   rmSync(output, { recursive: true, force: true });
