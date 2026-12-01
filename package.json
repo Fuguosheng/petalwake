@@ -8,6 +8,7 @@
     "start": "python3 tools/serve.py 6280",
     "duo:local": "node tools/duo-relay.mjs",
     "rooms:local": "npx --yes wrangler@4.168.0 dev --local --config server/wrangler.local.jsonc",
+    "rooms:preview": "node tools/preview-rooms.mjs",
     "build:pages": "node tools/build-pages.mjs"
   },
   "dependencies": {

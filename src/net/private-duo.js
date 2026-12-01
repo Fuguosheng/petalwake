@@ -5,7 +5,6 @@ import {
   isSecret, parseInvite, randomSecret,
 } from './duo-protocol.mjs';
 
-const API = 'http://127.0.0.1:6282';
 const STORAGE_KEY = 'petalwake.room.v1';
 const MESSAGES = {
   full: ['This room is full', '房间已满'],
@@ -23,16 +22,10 @@ function savedSeat(roomId) {
   } catch { return null; }
 }
 
-function post(path, resume) {
-  return fetch(API + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume }), keepalive: true,
-  });
-}
-
 export class PrivateDuo extends DuoView {
-  constructor(game) {
+  constructor(game, api) {
     super(game);
+    this.api = api;
     game.duo = this;
     this.panel = document.getElementById('roomSession');
     this.status = document.getElementById('roomStatus');
@@ -64,6 +57,13 @@ export class PrivateDuo extends DuoView {
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(this.seat)); } catch { /* tab storage may be blocked */ }
   }
 
+  post(path, resume) {
+    return fetch(this.api + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resume }), keepalive: true,
+    });
+  }
+
   async begin() {
     const fragment = new URLSearchParams(location.hash.slice(1));
     const resume = randomSecret();
@@ -72,11 +72,11 @@ export class PrivateDuo extends DuoView {
       if (!code) { this.fail('invite'); return; }
       this.seat = savedSeat(code.roomId) ?? { ...code, resume, joining: true };
     } else {
-      const response = await post('/rooms', resume);
+      const response = await this.post('/rooms', resume);
       if (!response.ok) throw Error('Room creation failed');
       const room = await response.json();
       if (!isSecret(room.roomId) || !isSecret(room.invite)) throw Error('Invalid room');
-      if (this.ended) { post(`/rooms/${room.roomId}/leave`, resume).catch(() => {}); return; }
+      if (this.ended) { this.post(`/rooms/${room.roomId}/leave`, resume).catch(() => {}); return; }
       this.seat = { ...room, resume, joining: false };
       history.replaceState(null, '', this.inviteUrl());
     }
@@ -108,7 +108,9 @@ export class PrivateDuo extends DuoView {
     this.retry = null;
     if (this.ended || !this.seat || this.socket) return;
     if (this.retryUntil !== null && Date.now() >= this.retryUntil) { this.fail('expired'); return; }
-    const socket = new WebSocket(`ws://127.0.0.1:6282/rooms/${this.seat.roomId}/socket`);
+    const url = new URL(`${this.api}/rooms/${this.seat.roomId}/socket`, location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url);
     this.socket = socket;
     this.lastHeard = Date.now();
     socket.addEventListener('open', () => {
@@ -185,7 +187,7 @@ export class PrivateDuo extends DuoView {
     url.hash = '';
     history.replaceState(null, '', url);
     this.show('You left the room', '已离开房间');
-    if (seat) post(`/rooms/${seat.roomId}/leave`, seat.resume).catch(() => {});
+    if (seat) this.post(`/rooms/${seat.roomId}/leave`, seat.resume).catch(() => {});
   }
 
   fail(reason) {

@@ -31,7 +31,9 @@ const canvas = $('view');
 const params = new URLSearchParams(location.search);
 const phone = document.documentElement.classList.contains('phone');
 const loopback = ['localhost', '127.0.0.1'].includes(location.hostname);
-const localRoom = loopback && params.has('room');
+const preview = document.querySelector('meta[name="petalwake-room-preview"]')?.content === '/__rooms';
+const roomApi = preview ? '/__rooms' : loopback ? 'http://127.0.0.1:6282' : null;
+const localRoom = roomApi && params.has('room');
 const localDuo = loopback && !localRoom && params.has('duo');
 
 const renderer = new THREE.WebGLRenderer({
@@ -234,7 +236,7 @@ function setupTitle() {
   startButton.addEventListener('click', () => start());
   if (localRoom) roomButton.addEventListener('click', () => {
     start(false);
-    import('./net/private-duo.js').then(({ PrivateDuo }) => new PrivateDuo(game)).catch((error) => {
+    import('./net/private-duo.js').then(({ PrivateDuo }) => new PrivateDuo(game, roomApi)).catch((error) => {
       console.error(error);
       toast(t('The local room could not start', '本地房间未能启动'));
     });

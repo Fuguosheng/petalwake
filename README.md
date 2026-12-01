@@ -142,6 +142,21 @@ The room service runs in Wrangler's local emulator at `127.0.0.1:6282`. Its conf
 in `server/wrangler.local.jsonc`. Update the world version in `src/net/duo-protocol.mjs` when a map
 or collision-data change makes room clients incompatible.
 
+### 局域网联机预览 / LAN room preview
+
+运行 `npm run rooms:preview`，可在本机通过 `http://127.0.0.1:6283/?room` 试玩构建后的版本。
+要在同一 Wi-Fi 的设备之间试玩，用这台电脑的 Wi-Fi 私有 IPv4 地址启动预览。例如，电脑地址为
+`192.168.1.20` 时，运行 `npm run rooms:preview -- --lan 192.168.1.20`。在创建者设备打开
+`http://192.168.1.20:6283/?room`，再把邀请链接发给同一局域网内的另一台设备。链接需要保留
+电脑的局域网地址。若浏览器在 HTTP 下无法调用剪贴板，页面会显示可手动复制的链接。
+去掉 `?room` 即可单人飞行。
+
+Run `npm run rooms:preview` to test the built game on this computer at `http://127.0.0.1:6283/?room`.
+To preview across devices on the same Wi-Fi, run `npm run rooms:preview -- --lan 192.168.1.20`,
+using this computer's private Wi-Fi IPv4 address in place of the example. Open that same address
+with port `6283` and `?room` to create the invitation. If clipboard access is unavailable over HTTP,
+the game displays a link to copy manually. Open the page without `?room` for solo play.
+
 ## 发布到 Cloudflare Pages
 
 在项目目录运行 `npm run build:pages`，然后在 Pages 后台上传生成的 `dist` 文件夹。

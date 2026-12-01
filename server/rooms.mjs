@@ -34,41 +34,44 @@ function reject(socket, reason) {
 }
 
 export default {
-  async fetch(request, env) {
-    const origin = request.headers.get('Origin');
-    if (!ORIGINS.has(origin)) return json({ error: 'origin' }, 403);
-
-    const cors = {
-      'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin',
-    };
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-
-    const { pathname } = new URL(request.url);
-    const match = /^\/rooms\/([a-f0-9]{32})\/(socket|leave)$/.exec(pathname);
-    if (match?.[2] === 'socket' && request.method === 'GET' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
-      return env.ROOMS.getByName(match[1]).fetch('https://room/socket', request);
-    }
-
-    let response = json({ error: 'not_found' }, 404);
-    if (request.method === 'POST' && (pathname === '/rooms' || match?.[2] === 'leave')) {
-      const body = await sessionBody(request);
-      if (!isSecret(body?.resume)) response = json({ error: 'invalid_session' }, 400);
-      else {
-        const creating = pathname === '/rooms';
-        const roomId = creating ? randomSecret() : match[1];
-        const invite = creating ? randomSecret() : undefined;
-        const result = await env.ROOMS.getByName(roomId).fetch(`https://room/${creating ? 'create' : 'leave'}`, {
-          method: 'POST', body: JSON.stringify({ secret: await digest(body.resume), invite: invite && await digest(invite) }),
-        });
-        response = creating && result.ok ? json({ roomId, invite }, 201) : result;
-      }
-    }
-    const headers = new Headers(response.headers);
-    for (const [key, value] of Object.entries(cors)) headers.set(key, value);
-    return new Response(response.body, { status: response.status, headers });
+  fetch(request, env) {
+    return handleRooms(request, env, ORIGINS.has(request.headers.get('Origin')));
   },
 };
+
+export async function handleRooms(request, env, allowed) {
+  if (!allowed) return json({ error: 'origin' }, 403);
+  const origin = request.headers.get('Origin');
+  const cors = {
+    'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin',
+  };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+  const { pathname } = new URL(request.url);
+  const match = /^\/rooms\/([a-f0-9]{32})\/(socket|leave)$/.exec(pathname);
+  if (match?.[2] === 'socket' && request.method === 'GET' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+    return env.ROOMS.getByName(match[1]).fetch('https://room/socket', request);
+  }
+
+  let response = json({ error: 'not_found' }, 404);
+  if (request.method === 'POST' && (pathname === '/rooms' || match?.[2] === 'leave')) {
+    const body = await sessionBody(request);
+    if (!isSecret(body?.resume)) response = json({ error: 'invalid_session' }, 400);
+    else {
+      const creating = pathname === '/rooms';
+      const roomId = creating ? randomSecret() : match[1];
+      const invite = creating ? randomSecret() : undefined;
+      const result = await env.ROOMS.getByName(roomId).fetch(`https://room/${creating ? 'create' : 'leave'}`, {
+        method: 'POST', body: JSON.stringify({ secret: await digest(body.resume), invite: invite && await digest(invite) }),
+      });
+      response = creating && result.ok ? json({ roomId, invite }, 201) : result;
+    }
+  }
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(cors)) headers.set(key, value);
+  return new Response(response.body, { status: response.status, headers });
+}
 
 export class FlightRoom extends DurableObject {
   constructor(ctx, env) {
