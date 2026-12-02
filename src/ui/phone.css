@@ -36,8 +36,32 @@ html.phone h1 { font-size: clamp(40px, 16vh, 74px); }
 .phone .seeds { font-size: 22px; gap: 4px; }
 .phone .seeds-of, .phone .treasures { font-size: 12px; }
 .phone .treasures-n, .phone .job-name { font-size: 17px; }
-.phone .treasures, .phone .place, .phone .job-meta { margin-top: 2px; }
-.phone .place, .phone .job-meta, .phone .job-spot { font-size: 10px; letter-spacing: .05em; }
+.phone .treasures, .phone .job-meta { margin-top: 2px; }
+.phone .job-meta, .phone .job-spot { font-size: 10px; letter-spacing: .05em; }
+.phone #minimap {
+  --map-side: clamp(76px, 23vh, 106px);
+  --map-pad: 4px;
+  position: static; margin-top: 5px; gap: 3px; border-radius: 8px;
+}
+.phone #minimap[aria-pressed="true"] {
+  --map-side: clamp(76px, min(calc(72vh - 144px), calc(23vw - var(--left) - 14px)), 150px);
+}
+.phone .minimap-heading { font-size: 9px; line-height: 1; letter-spacing: .06em; }
+.phone .minimap-heading kbd { display: none; }
+.phone #minimapCanvas { border-radius: 4px; }
+.phone #minimapPlace { font-size: 12px; }
+.phone #minimapFriend { font-size: 10px; }
+@media (max-height: 320px) {
+  .phone #minimap { gap: 2px; margin-top: 2px; }
+  .phone #minimapFriend { font-size: 9px; }
+}
+@media (max-height: 300px) {
+  .phone #minimap { --map-side: 70px; --map-pad: 3px; gap: 1px; }
+  .phone #minimap[aria-pressed="true"] { --map-side: 76px; }
+  /* Reserve a row for the bearing while the other rider is visible. */
+  .phone #minimap:has(#minimapFriend:not([hidden])) { --map-side: 68px; }
+  .phone .minimap-heading { position: absolute; clip-path: inset(50%); }
+}
 .phone .hud-bl { left: calc(50% - 84px); bottom: var(--bottom); width: 76px; }
 .phone .gust-label { margin-top: 3px; }
 .phone .hud-br { right: calc(50% - 84px); bottom: var(--bottom); font-size: 22px; }

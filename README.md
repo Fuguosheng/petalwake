@@ -66,9 +66,14 @@ Flip appears after collecting ten wind seeds. Open Menu for the journal, camera,
 | <kbd>C</kbd> | camera: chase, low, far |
 | <kbd>I</kbd> | invert pitch |
 | <kbd>P</kbd> | hide the HUD |
+| <kbd>V</kbd> or click / tap the map | switch between the nearby terrain and the whole island |
 | <kbd>H</kbd> | hide or show the flight controls guide (open by default) |
 | <kbd>M</kbd> | mute |
 | Gamepad | left stick steers, right trigger or A boosts, left trigger or B brakes |
+
+小地图上方为北。白色箭头是你，箭尖指向飞行方向，金色信封是包裹目的地。按 **V** 或轻点地图可查看全岛，再按一次回到附近地形。联机时，沿青色虚线飞向菱形即可找到队友；队友超出附近地图时，边缘箭头仍指向对方。私人房间共享的集合点用粉色旗帜表示。
+
+North is up. The white arrow shows your position and heading, and the gold envelope marks your delivery. Press **V** or tap the map to switch between nearby terrain and the whole island. In co-op, follow the dotted teal line to your friend's diamond. An edge arrow points toward friends beyond the local map. A pink flag marks the shared meeting point in private rooms.
 
 There is no way to fail. A dive rounds itself out and lands with a bounce, walls push you off, and
 the wind turns you home if you wander too far out to sea. Glowing wind seeds are scattered along

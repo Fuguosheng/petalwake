@@ -39,7 +39,6 @@ export class PrivateDuo extends DuoView {
     this.navigation = document.getElementById('roomNavigation');
     this.friend = document.getElementById('roomFriend');
     this.meetingPoint = document.getElementById('roomMeetingPoint');
-    this.marker = null;
     this.navigationAt = 0;
     this.link.setAttribute('aria-label', t('Invite link', '邀请链接'));
     this.events = new AbortController();
@@ -51,7 +50,11 @@ export class PrivateDuo extends DuoView {
     this.mark.addEventListener('click', () => this.sendMarker(game.flight.pos.toArray()), options);
     this.clearMarker.addEventListener('click', () => this.sendMarker(null), options);
     this.leave.addEventListener('click', () => this.leaveRoom(), options);
-    this.panel.addEventListener('keydown', (event) => event.stopPropagation(), options);
+    this.panel.addEventListener('keydown', (event) => {
+      if (event.code === 'KeyV' && event.target.tagName === 'BUTTON' &&
+          !event.ctrlKey && !event.metaKey && !event.altKey) return;
+      event.stopPropagation();
+    }, options);
     window.addEventListener('online', () => this.wake(), options);
     window.addEventListener('pageshow', () => this.wake(), options);
     document.addEventListener('visibilitychange', () => this.wake(), options);
@@ -208,9 +211,8 @@ export class PrivateDuo extends DuoView {
   }
 
   refreshNavigation() {
-    const other = this.remote?.group;
-    this.showBearing(this.friend, t('Friend', '好友'), other?.visible ? other.position : null);
-    this.showBearing(this.meetingPoint, t('Meeting point', '集合点'), this.marker);
+    this.showBearing(this.friend, t('Friend', '好友'), this.friendPosition);
+    this.showBearing(this.meetingPoint, t('Meeting point', '集合点'), this.meetingPosition);
     this.navigation.hidden = this.friend.hidden && this.meetingPoint.hidden;
   }
 
@@ -234,8 +236,8 @@ export class PrivateDuo extends DuoView {
 
   reconnect() {
     this.setPresence(0);
-    this.mark.hidden = this.clearMarker.hidden = true;
-    this.refreshNavigation();
+    this.mark.hidden = true;
+    this.setMarker(null);
     this.retryUntil ??= Date.now() + RECONNECT_WINDOW;
     const remaining = this.retryUntil - Date.now();
     if (remaining <= 0) { this.fail('expired'); return; }

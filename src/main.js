@@ -22,9 +22,9 @@ import { Town } from './world/town.js';
 import { Places } from './world/places.js';
 import { Sound } from './audio/audio.js';
 import { Gameplay } from './game/index.js';
+import { Minimap } from './game/minimap.js';
 import { prepareScene, finishLoading, failLoading } from './ui/loading.js';
 import { getLanguage, hasLanguageChoice, localizePage, setLanguage, t } from './ui/i18n.js';
-import { regionName } from './ui/world-text.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -181,6 +181,7 @@ async function boot() {
   game.chase.mode = 2;                       // the title screen watches from further back
   game.chase.dist = 14; game.chase.height = 4.2;
   game.gameplay = new Gameplay(game);        // landing pads, deliveries, the kickflip (asleep until game.town exists)
+  game.minimap = new Minimap(game);
 
   resize();
   finishLoading();
@@ -247,6 +248,7 @@ function setupTitle() {
 function start(lockPointer = true) {
   if (game.state === 'play') return;
   game.state = 'play';
+  game.input.take('KeyV');
   game.input.enabled = true;
   game.chase.mode = 0;
   game.chase.orbit = 0;                      // (the title's sidelong view swings round behind her)
@@ -308,6 +310,9 @@ function frame(now) {
   autoScale(raw);
   if (!game.paused) step(dt);
   game.duo?.frame(now);
+  if (game.state === 'play' && !game.paused && !$('hud').classList.contains('quiet')) {
+    game.minimap.update(now, placeShown);
+  }
   render(dt);
 }
 
@@ -413,6 +418,7 @@ function step(dt) {
       toast(input.invert ? t('pitch inverted', '已反转俯仰') : t('pitch normal', '已恢复正常俯仰'));
     }
     if (input.take('KeyP')) $('hud').classList.toggle('quiet');
+    if (input.take('KeyV')) game.minimap.toggle();
     if (input.take('KeyH')) {
       const help = $('flightHelp');
       help.open = !help.open;
@@ -513,12 +519,7 @@ function hud(dt) {
     const name = placeName();
     if (name !== placeNow) { placeNow = name; placeHold = 0; }
     placeHold += step;
-    if (placeHold > 1.2 && placeShown !== placeNow) {
-      placeShown = placeNow;
-      const el = $('place');
-      el.classList.remove('show');
-      setTimeout(() => { el.textContent = regionName(placeShown, getLanguage()); el.classList.add('show'); }, 350);
-    }
+    if (!placeShown || placeHold > 1.2) placeShown = placeNow;
   }
 }
 

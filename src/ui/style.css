@@ -2,6 +2,7 @@
   --ink: #fff8ec;
   --petal: #ff9ec4;
   --gold: #ffd36b;
+  --friend: #74f3df;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -71,8 +72,8 @@ kbd {
 #roomStatus { margin: 0; }
 #roomNavigation { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 4px; }
 .room-bearing { display: inline-flex; align-items: center; gap: 4px; }
-.room-bearing > span:first-child { color: var(--gold); font-size: 16px; line-height: 1; }
-#roomFriend > span:first-child { color: var(--petal); }
+.room-bearing > span:first-child { color: var(--petal); font-size: 16px; line-height: 1; }
+#roomFriend > span:first-child { color: var(--friend); }
 #roomStart, #roomSession button, #roomLink {
   margin-top: 5px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 6px; background: rgba(9, 22, 40, 0.78); color: var(--ink);
@@ -95,8 +96,6 @@ kbd {
 .seeds { display: flex; align-items: baseline; gap: 8px; font-family: "Fraunces", serif; font-size: 34px; font-style: italic; }
 .seeds-of { font-size: 16px; opacity: 0.7; font-style: normal; font-family: "Karla", sans-serif; }
 .seeds-icon { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--gold) 55%, #ff9f43); box-shadow: 0 0 16px var(--gold); align-self: center; }
-.place { margin-top: 6px; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0; transition: opacity 1.2s ease; }
-.place.show { opacity: 0.85; }
 .flight-help {
   width: fit-content; margin-top: 14px; padding: 7px 10px; border-radius: 9px;
   background: rgba(11, 20, 32, 0.76); color: var(--ink); font-size: 13px;
@@ -118,6 +117,59 @@ kbd {
 .gust-label { margin-top: 7px; font-size: 10px; letter-spacing: 0.34em; text-transform: uppercase; opacity: 0.7; }
 .hud-br { position: absolute; right: 32px; bottom: 22px; font-family: "Fraunces", serif; font-style: italic; font-size: 44px; line-height: 1; }
 .hud-br small { font: 500 11px "Karla", sans-serif; letter-spacing: 0.3em; text-transform: uppercase; margin-left: 8px; opacity: 0.7; }
+
+/* Flight chart. The square canvas owns its geography, north arrow and scale. */
+#minimap {
+  --map-side: clamp(148px, 23vh, 188px);
+  --map-pad: 8px;
+  position: fixed; right: 30px; bottom: 82px;
+  display: grid; gap: 5px; width: calc(var(--map-side) + 2 * var(--map-pad) + 2px);
+  padding: var(--map-pad); border: 1px solid rgba(255, 239, 201, .45); border-radius: 12px;
+  background: linear-gradient(145deg, rgba(27, 49, 53, .96), rgba(14, 31, 37, .94));
+  box-shadow: 0 4px 16px rgba(6, 17, 24, .25), inset 0 1px rgba(255, 248, 225, .08);
+  color: var(--ink); text-align: left; font: 500 12px/1.2 "Karla", system-ui, sans-serif;
+  pointer-events: auto; touch-action: manipulation; cursor: pointer; user-select: none;
+}
+#minimap[aria-pressed="true"] { --map-side: clamp(184px, 30vh, 256px); }
+#minimap:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (hover: hover) { #minimap:hover { border-color: var(--gold); } }
+#hud.quiet #minimap { visibility: hidden; }
+.minimap-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.minimap-heading {
+  display: flex; align-items: center; gap: 6px; padding: 0 1px;
+  font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #f3ddb2;
+}
+.minimap-heading::after { content: ""; flex: 1; height: 1px; background: rgba(243, 221, 178, .3); }
+.minimap-heading kbd {
+  order: 1; min-width: 16px; margin: 0; padding: 0 3px; border-color: rgba(243, 221, 178, .45);
+  border-radius: 4px; font-size: 10px; line-height: 14px; text-align: center; letter-spacing: 0;
+}
+#minimapCanvas {
+  display: block; width: var(--map-side); height: var(--map-side); border-radius: 6px; background: #254955;
+}
+#minimapPlace, #minimapFriend {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 1px; min-width: 0;
+}
+#minimapPlace { font: italic 400 16px/1.15 "Fraunces", Georgia, serif; }
+:lang(zh) #minimapPlace { font-style: normal; }
+#minimapPlace:empty { display: none; }
+#minimapFriend { color: var(--friend); font-size: 11px; font-variant-numeric: tabular-nums; }
+#minimapFriend::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 1px;
+  background: currentColor; transform: rotate(45deg);
+}
+@media (max-width: 720px), (max-height: 520px) {
+  html:not(.phone) #minimap { --map-side: 118px; --map-pad: 6px; right: 16px; bottom: 70px; }
+  html:not(.phone) #minimap[aria-pressed="true"] { --map-side: min(176px, 35vh); }
+}
+@media (max-width: 720px) {
+  html:not(.phone) #hud:has(#roomSession:not([hidden])) #minimap {
+    --map-side: min(118px, calc(25vw - 34px));
+  }
+  html:not(.phone) #hud:has(#roomSession:not([hidden])) #minimap[aria-pressed="true"] {
+    --map-side: min(176px, 35vh, calc(25vw - 34px));
+  }
+}
 .toast {
   position: absolute; left: 50%; top: 15%; transform: translateX(-50%); font-family: "Fraunces", serif; font-style: italic; font-size: clamp(22px, 2.6vw, 38px);
   opacity: 0; transition: opacity 0.9s ease; white-space: nowrap;
@@ -166,7 +218,7 @@ kbd {
 .trick.cool { opacity: 0.3; }
 
 html:lang(zh-CN) h1 { font-size: clamp(52px, 10vw, 140px); font-style: normal; letter-spacing: 0.06em; }
-html:lang(zh-CN) :is(.kicker, #start, .place, .job-kicker, .job-spot, .job-meta, .prompt, .prompt small, .card-kicker, .card-sub, .gust-label, .hud-br small, .trick) { letter-spacing: 0.08em; }
+html:lang(zh-CN) :is(.kicker, #start, .job-kicker, .job-spot, .job-meta, .prompt, .prompt small, .card-kicker, .card-sub, .gust-label, .hud-br small, .trick) { letter-spacing: 0.08em; }
 html:lang(zh-CN) :is(.toast, .job-name, .card-name, .prompt em) { font-style: normal; }
 
 @media (max-height: 540px) {

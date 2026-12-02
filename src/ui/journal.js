@@ -23,7 +23,7 @@ export class Journal {
     // ---- HUD counter, under the seeds
     const tl = document.querySelector('#hud .hud-tl');
     this.counter = el('div', 'treasures', '<span class="treasures-gem"></span><span class="treasures-n"></span><span class="treasures-of"></span><kbd>J</kbd>');
-    if (tl) tl.insertBefore(this.counter, tl.querySelector('.place'));
+    if (tl) tl.insertBefore(this.counter, tl.querySelector('.flight-help'));
     this.counter.hidden = places.total === 0;
 
     // ---- the card shown when a treasure is taken

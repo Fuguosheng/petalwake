@@ -77,6 +77,7 @@ export class DuoView {
     this.game = game;
     this.count = 0;
     this.remote = null;
+    this.marker = null;
     this.socket = null;
     this.samples = [];
     this.setPresence(0);
@@ -88,8 +89,16 @@ export class DuoView {
     this.lastSent = -Infinity;
   }
 
+  get friendPosition() {
+    const group = this.remote?.group;
+    return group?.visible ? group.position : null;
+  }
+
+  get meetingPosition() { return this.marker; }
+
   disposeView() {
     this.setPresence(0);
+    this.marker = null;
     this.remote?.dispose();
     this.remote = null;
   }
