@@ -97,6 +97,8 @@
     <button type="button" data-command="KeyI" data-zh="反转俯仰">Invert pitch</button>
     <button type="button" data-command="KeyP" data-zh="显示／隐藏仪表">Toggle HUD</button>
     <button type="button" data-command="KeyM" data-zh="静音／开启声音">Toggle sound</button>
+    <button type="button" id="touchWeather" data-command="KeyR" aria-pressed="false"><span data-zh="降雨">Rain</span>
+      <span aria-hidden="true" class="rain-off" data-zh="关">off</span><span aria-hidden="true" class="rain-on" data-zh="开">on</span></button>
     <button type="button" id="touchResume" data-zh="继续飞行">Resume flight</button>
   </div>
 </dialog>
@@ -121,8 +123,9 @@
       </div>
     </div>
     <button id="start" type="button" data-zh="起飞" hidden>Take off</button>
+    <button id="whaleStart" class="title-secondary" type="button" data-zh="雨中观鲸" hidden>Fly with the rain whale</button>
     <p id="touchHint" data-zh="左手拖动摇杆控制方向，右手按住加速或减速。">Steer with your left thumb. Hold Boost or Brake with your right.</p>
-    <button id="roomStart" type="button" data-zh="创建私人房间" hidden>Create private room</button>
+    <button id="roomStart" class="title-secondary" type="button" data-zh="创建私人房间" hidden>Create private room</button>
     <div class="keys" id="keys" hidden>
       <div><kbd>W</kbd><kbd>S</kbd> <span data-zh="俯冲 · 爬升">dive · climb</span></div>
       <div><kbd>A</kbd><kbd>D</kbd> <span data-zh="侧倾转向">bank</span></div>
@@ -133,6 +136,7 @@
       <div><kbd>I</kbd> <span data-zh="反转俯仰">invert pitch</span></div>
       <div><kbd>P</kbd> <span data-zh="切换仪表显示">toggle HUD</span></div>
       <div><kbd>M</kbd> <span data-zh="静音">mute</span></div>
+      <div><kbd>R</kbd> <span data-zh="切换晴天／雨天">toggle rain</span></div>
       <div><kbd>J</kbd> <span data-zh="飞行手记">journal</span></div>
       <div><kbd>V</kbd> <span data-zh="附近／全岛地图">local / island map</span></div>
       <div class="title-help-hint"><kbd>H</kbd> <span data-zh="显示／隐藏按键提示">toggle flight controls guide</span></div>

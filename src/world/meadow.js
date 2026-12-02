@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { U, World, shared } from '../core/ctx.js';
 import { NOISE, NOISE_TEX, ATMOSPHERE, CLOUD_SHADOW, TERRAIN_LOOKUP, MEADOW, WIND, SHADOW, STRIP, TOWN_SHADOW_V, TOWN_MASK_V } from '../shaders/common.js';
+import { GRASS_VERTEX, GRASS_FRAGMENT } from '../shaders/grass.js';
 import { SKY_UNIFORMS } from './sky.js';
 
 const SHARED = [...SKY_UNIFORMS, 'uTime', 'uHeightTex', 'uSplatTex', 'uLightTex', 'uWorld', 'uNoiseTex', 'uWakeTex', 'uWake', 'uWind', 'uShadowTex', 'uShadowMat', 'uShadowOn', 'uRider', 'uStripTex',
@@ -110,143 +111,9 @@ float lodFade(float d){
 
 const SHADOW_FN = SHADOW;
 
-const GRASS_VERT = /* glsl */`
-precision highp float;
-uniform float uTime;
-uniform float uSegs;
-uniform vec2 uBlade;    // width, height
-uniform float uLeanK;
-${NOISE}
-${NOISE_TEX}
-${TERRAIN_LOOKUP}
-${WIND}
-${MEADOW}
-${PLACE}
-${TOWN_SHADOW_V}
-${TOWN_MASK_V}
-uniform vec3 uCamPos;
-varying vec3 vWorld;
-varying vec3 vNormal;
-varying vec4 vInfo;     // t, random, gust, baked sun
-varying vec3 vTint;
-varying vec2 vAux;      // ao, wake pressure
-
-void main(){
-  vec4 rnd;
-  vec2 xz = placeInstance(rnd);
-  vec2 uv = worldUV(xz);
-  float y = terrainH(xz);
-  vec4 splat = textureLod(uSplatTex, uv, 0.0);
-  vec4 light = textureLod(uLightTex, uv, 0.0);
-  vec3 root = vec3(xz.x, y, xz.y);
-  // in a town nothing grows on the paving, and the houses' shadows fall on what does grow
-  splat.a *= 1.0 - smoothstep(0.08, 0.5, townMaskV(xz).a);
-  light.r *= townShadowV(root + vec3(0.0, 0.35, 0.0));
-  float d = distance(root, uCamPos);
-  float cover = splat.a;
-  // ragged edges: blades thin out before the sward ends
-  float keep = step(rnd.z, cover * 1.25) * smoothstep(0.02, 0.5, cover);
-  float fade = lodFade(d) * keep;
-  // nothing to draw here (bare ground, or outside this shell): skip the wind and wake lookups
-  if (fade <= 0.0){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-
-  // clumps: neighbours share height and lean
-  vec4 cl = hash42(floor(xz / 0.75));
-  float wet = splat.b;
-  float hgt = uBlade.y * mix(0.50, 1.30, rnd.w) * mix(0.72, 1.28, cl.x) * mix(0.86, 1.22, wet) * (0.55 + 0.45 * cover);
-  // flowers shade out the grass a little so the heads stand proud
-  hgt *= 1.0 - 0.22 * splat.r;
-  float wid = uBlade.x * mix(0.7, 1.25, rnd.x);
-
-  // ---- wind + wake
-  float gust = windGust(xz, uTime);
-  vec2 wdir = uWind.xy;
-  float ang = (rnd.y * 0.55 + cl.y) * 6.2831853;
-  vec2 rdir = vec2(cos(ang), sin(ang));
-  float flutter = sin(uTime * (3.4 + rnd.x * 3.1) + rnd.y * 6.2831) * (0.035 + 0.11 * gust);
-  vec2 lean = rdir * (0.16 + 0.26 * cl.z) + wdir * (0.10 + 0.82 * gust) * uWind.z * uLeanK + vec2(-wdir.y, wdir.x) * flutter;
-  vec4 wk = wakeAt(xz);
-  // the wake drags blades along its push and whips them at the rider's passing speed
-  float whip = sin(uTime * 23.0 + rnd.y * 40.0) * 0.5 * min(wk.z, 1.0);
-  lean += wk.xy * (1.0 + whip) + vec2(-wk.y, wk.x) * whip * 0.35;
-  float ll = length(lean);
-  float tilt = min(ll, 1.42);
-  vec2 ldir = lean / max(ll, 1e-4);
-  hgt *= 1.0 - 0.18 * min(wk.z, 1.0);
-
-  // ---- bezier blade in the plane of its lean
-  float t = position.y;
-  vec3 up = vec3(0.0, 1.0, 0.0);
-  vec3 l3 = vec3(ldir.x, 0.0, ldir.y);
-  vec3 p2 = up * (hgt * cos(tilt)) + l3 * (hgt * sin(tilt));
-  vec3 p1 = up * (hgt * 0.58) + l3 * (hgt * sin(tilt) * 0.18);
-  float it = 1.0 - t;
-  vec3 c = p1 * (2.0 * it * t) + p2 * (t * t);
-  vec3 tg = normalize(p1 * (2.0 * it - 2.0 * t) + p2 * (2.0 * t));
-  vec3 side = normalize(cross(up, l3));
-  // lean the flat of the blade toward the eye so it never goes edge-on and vanishes
-  vec3 toCam = normalize(uCamPos - (root + c));
-  vec3 vside = normalize(cross(tg, toCam));
-  side = normalize(mix(side, vside * sign(dot(side, vside) + 1e-4), 0.42));
-  float w = wid * (1.0 - pow(t, 1.7)) * (0.55 + 0.45 * smoothstep(0.0, 0.25, t) + 0.0);
-  // far shells: fatter, shorter taper so the cover holds
-  vec3 P = root + c * fade + side * (position.x * w * fade);
-  vec3 n = normalize(cross(side, tg));
-  n = normalize(n + side * position.x * 0.55);
-
-  vWorld = P;
-  vNormal = n;
-  vInfo = vec4(t, rnd.w, gust, light.r);
-  // on cliff ledges the sward is short, wind-burnt and darker (matches the far-field ground)
-  vTint = mix(meadowTint(xz, wet), vec3(0.135, 0.170, 0.060), smoothstep(0.25, 0.8, light.a) * 0.62) * mix(0.88, 1.14, cl.w);
-  vAux = vec2(light.g, min(wk.z, 1.0));
-  gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
-}
-`;
-
-const GRASS_FRAG = /* glsl */`
-precision highp float;
-uniform float uTime;
-uniform float uRoot;
-varying vec3 vWorld;
-varying vec3 vNormal;
-varying vec4 vInfo;
-varying vec3 vTint;
-varying vec2 vAux;
-${NOISE}
-${ATMOSPHERE}
-${CLOUD_SHADOW}
-${SHADOW_FN}
-void main(){
-  // MSAA can extrapolate varyings past the blade's ends: clamp before any pow()
-  float t = clamp(vInfo.x, 0.0, 1.0);
-  vec3 V = normalize(uCamPos - vWorld);
-  vec3 N = normalize(vNormal);
-  if (dot(N, V) < 0.0) N = -N;
-  // colour runs from shaded thatch at the root to sun-bleached tips. In the sparse far shells a
-  // blade stands in for a whole tuft, so it carries the canopy colour nearly root to tip.
-  vec3 rootC = vTint * mix(1.05, 0.42, uRoot);
-  vec3 tipC = vTint * mix(1.30, 1.62, uRoot) + vec3(0.050, 0.060, 0.004) * uRoot;
-  vec3 alb = mix(rootC, tipC, pow(t, 1.25)) * mix(0.84, 1.16, vInfo.y);
-  alb = mix(alb, vec3(0.50, 0.46, 0.20), smoothstep(0.80, 1.0, t) * 0.30 * vInfo.y);   // seed-head straw
-
-  float sh = vInfo.w * cloudShadow(vWorld.xz, uTime) * riderShadow(vWorld);
-  float ndl = dot(N, uSunDir);
-  float dif = saturate(ndl * 0.55 + 0.45);
-  // light pouring through the blades when you look toward the sun
-  float back = pow(saturate(dot(V, -uSunDir) * 0.5 + 0.5), 4.0);
-  vec3 trans = vTint * vec3(2.3, 2.5, 0.75) * back * (0.25 + 0.75 * t);
-  float ao = mix(mix(0.85, 0.24, uRoot), 1.0, smoothstep(0.0, 0.75, t)) * vAux.x;
-  vec3 col = alb * (uSunColor * dif * sh * mix(mix(0.95, 0.55, uRoot), 1.0, t)) + trans * uSunColor * sh * 0.33;
-  col += alb * mix(uAmbGround, uAmbSky, N.y * 0.5 + 0.5) * ao;
-  // glossy sheen that rides the gust fronts
-  vec3 H = normalize(uSunDir + V);
-  float spec = pow(saturate(dot(N, H)), 26.0) * (0.10 + 0.34 * vInfo.z) * smoothstep(0.15, 0.7, t);
-  col += uSunColor * spec * sh * 0.22;
-  col = applyAtmosphere(col, vWorld);
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
+// The grass shader bodies use the same terrain, weather and lighting inputs as the flowers.
+const GRASS_VERT = [NOISE, NOISE_TEX, TERRAIN_LOOKUP, WIND, MEADOW, PLACE, TOWN_SHADOW_V, TOWN_MASK_V, GRASS_VERTEX].join('\n');
+const GRASS_FRAG = [NOISE, ATMOSPHERE, CLOUD_SHADOW, SHADOW, GRASS_FRAGMENT].join('\n');
 
 const FLOWER_VERT = /* glsl */`
 precision highp float;
@@ -465,7 +332,7 @@ class Shell {
       uCamPos2: { value: new THREE.Vector3() },
     };
     if (this.kind === 'grass') {
-      Object.assign(uniforms, { uSegs: { value: def.segs }, uBlade: { value: new THREE.Vector2(def.width, def.height) }, uLeanK: { value: def.lean }, uRoot: { value: def.root } });
+      Object.assign(uniforms, { uBlade: { value: new THREE.Vector2(def.width, def.height) }, uLeanK: { value: def.lean }, uRoot: { value: def.root } });
       return new THREE.ShaderMaterial({ uniforms, vertexShader: GRASS_VERT, fragmentShader: GRASS_FRAG, side: THREE.DoubleSide });
     }
     uniforms.uShell = { value: new THREE.Vector4(def.per, def.near, def.full, def.far) };

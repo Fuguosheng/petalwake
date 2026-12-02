@@ -77,6 +77,17 @@ function parcel(ctx, x, y) {
   ctx.stroke();
 }
 
+function whaleTail(ctx, x, y) {
+  ctx.beginPath();
+  ctx.moveTo(x, y+5);
+  ctx.quadraticCurveTo(x-1, y, x-7, y-4);
+  ctx.quadraticCurveTo(x-2, y-5, x, y-1);
+  ctx.quadraticCurveTo(x+2, y-5, x+7, y-4);
+  ctx.quadraticCurveTo(x+1, y, x, y+5);
+  ctx.closePath();
+  finishSymbol(ctx, '#a5dcff');
+}
+
 // The local map follows the rider. Clip rays from its centre to leave room for the arrowhead.
 // On the island map every marker stays at its surveyed position, including out at sea.
 function mapPin(x, y, size, island) {
@@ -165,6 +176,12 @@ export class Minimap {
     ctx.drawImage(this.chart, ox-chartSize/2, oy-chartSize/2, chartSize, chartSize);
     this.drawLandmarks(ctx, size, ox, oy, scale);
     drawNorthAndScale(ctx, size, scale);
+
+    if (this.game.U.uRain.value > 0.05) {
+      const whale = this.game.whale.mesh.position;
+      const pin = mapPin(ox + whale.x * scale, oy + whale.z * scale, size, this.island);
+      whaleTail(ctx, pin.x, pin.y);
+    }
 
     const target = this.game.gameplay.courier.target?.pos;
     if (target) parcel(ctx, ox+target.x*scale, oy+target.z*scale);

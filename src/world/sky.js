@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, shared } from '../core/ctx.js';
 import { NOISE, ATMOSPHERE } from '../shaders/common.js';
 
-export const SKY_UNIFORMS = ['uSunDir', 'uSunColor', 'uSkyZenith', 'uSkyMid', 'uSkyHorizon', 'uSunHalo', 'uAmbSky', 'uAmbGround', 'uFog', 'uCamPos'];
+export const SKY_UNIFORMS = ['uSunDir', 'uSunColor', 'uSkyZenith', 'uSkyMid', 'uSkyHorizon', 'uSunHalo', 'uAmbSky', 'uAmbGround', 'uFog', 'uCamPos', 'uRain'];
 
 const tri = () => {
   const g = new THREE.BufferGeometry();
@@ -15,6 +15,7 @@ const tri = () => {
 export const CLOUD_LOOKUP = /* glsl */`
 uniform sampler2D uCloudTex;
 uniform float uCloudOn;
+uniform float uRain;
 // direction -> lat-long uv (upper hemisphere stretched so the horizon gets the texels)
 vec2 cloudUV(vec3 d){
   float az = atan(d.z, d.x) * 0.15915494 + 0.5;
@@ -27,7 +28,9 @@ vec4 sampleClouds(vec3 d){
   // manual gradients avoid the seam at the azimuth wrap
   vec2 dx = dFdx(uv), dy = dFdy(uv);
   dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
-  return textureGrad(uCloudTex, uv, dx, dy);
+  vec4 cloud = textureGrad(uCloudTex, uv, dx, dy);
+  cloud.rgb *= mix(vec3(1.0), vec3(0.23, 0.28, 0.35), uRain);
+  return cloud;
 }
 `;
 
@@ -64,7 +67,7 @@ export class Sky {
           // sun: hot core with a soft limb; the bloom pass does the rest
           float disc = smoothstep(0.99982, 0.99994, mu);
           float corona = pow(max(mu, 0.0), 3000.0);
-          vec3 sun = uSunColor * (disc * 55.0 + corona * 6.0) * (1.0 - uEnv);
+          vec3 sun = uSunColor * (disc * 55.0 + corona * 6.0) * (1.0 - uEnv) * (1.0 - uRain);
           vec4 cl = sampleClouds(d);
           col = col * (1.0 - cl.a) + cl.rgb + sun * (1.0 - cl.a) * (1.0 - cl.a);
           // under the horizon: haze into deep sea colour (only ever seen in reflections / at great height)

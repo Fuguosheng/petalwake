@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 export const U = {
   uTime: { value: 0 },
+  uRain: { value: 0 },
   uCamPos: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0.3, 0.6, -0.5).normalize() },
   uSunColor: { value: new THREE.Vector3(1, 0.95, 0.85) },
@@ -72,16 +73,25 @@ export const ENV = {
   },
 };
 
-export function applyEnv(name) {
-  const e = ENV[name];
-  U.uSunColor.value.fromArray(e.sunColor);
-  U.uSkyZenith.value.fromArray(e.zenith);
-  U.uSkyMid.value.fromArray(e.mid);
-  U.uSkyHorizon.value.fromArray(e.horizon);
-  U.uSunHalo.value.fromArray(e.halo);
-  U.uAmbSky.value.fromArray(e.ambSky);
-  U.uAmbGround.value.fromArray(e.ambGround);
-  U.uFog.value.set(e.fog[0], e.fog[1], 0, 0);
+const overcast = {
+  sunColor: [0.85, 0.92, 1.03], zenith: [0.12, 0.16, 0.22], mid: [0.19, 0.24, 0.31],
+  horizon: [0.39, 0.46, 0.54], halo: [0.05, 0.06, 0.07], ambSky: [0.40, 0.45, 0.54],
+  ambGround: [0.17, 0.19, 0.18], fog: [5.0e-4, 1 / 600],
+};
+const paletteUniforms = {
+  sunColor: U.uSunColor, zenith: U.uSkyZenith, mid: U.uSkyMid, horizon: U.uSkyHorizon,
+  halo: U.uSunHalo, ambSky: U.uAmbSky, ambGround: U.uAmbGround,
+};
+const rainColor = new THREE.Vector3();
+
+export function applyEnv(name, rain = 0) {
+  const clear = ENV[name];
+  U.uRain.value = rain;
+  for (const key in paletteUniforms) {
+    paletteUniforms[key].value.fromArray(clear[key]).lerp(rainColor.fromArray(overcast[key]), rain);
+  }
+  U.uFog.value.set(THREE.MathUtils.lerp(clear.fog[0], overcast.fog[0], rain),
+    THREE.MathUtils.lerp(clear.fog[1], overcast.fog[1], rain), 0, 0);
 }
 
 /** Pick the shared uniforms a material needs. */

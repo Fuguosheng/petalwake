@@ -15,6 +15,8 @@ import { Wake } from './fx/wake.js';
 import { VortexWake } from './fx/vortex.js';
 import { Strip } from './fx/strip.js';
 import { WindFX } from './fx/windfx.js';
+import { Rain } from './fx/rain.js';
+import { RainWhale } from './fx/rain-whale.js';
 import { Seeds } from './world/seeds.js';
 import { River } from './world/river.js';
 import { Props } from './world/props.js';
@@ -158,6 +160,12 @@ async function boot() {
   fx.vortex = vortex;
   fx.strip = game.strip;
   pipeline.overlay.add(fx.group);
+  game.rain = new Rain(phone);
+  const whale = (game.whale = new RainWhale());
+  const whaleX = -305, whaleZ = 955; // open flight corridor northwest of Larkhaven
+  whale.mesh.position.set(whaleX, terrain.heightAt(whaleX, whaleZ) + 44, whaleZ);
+  game.rain.setWhalePosition(whale.mesh.position);
+  pipeline.overlay.add(whale.mesh, game.rain.mesh);
   game.shore = shore;
   if (shore) world.add(shore.attach({ camera, fx, water, town, overlay: pipeline.overlay }).group);
   const seeds = (game.seeds = new Seeds(terrain, terrain.meta));
@@ -197,11 +205,13 @@ function setupTitle() {
   const chooser = $('language');
   const buttons = chooser.querySelectorAll('button');
   const startButton = $('start');
+  const whaleButton = $('whaleStart');
   const roomButton = $('roomStart');
 
   function showControls() {
     for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.language === getLanguage());
     startButton.hidden = false;
+    whaleButton.hidden = false;
     if (roomApi) {
       const invited = new URLSearchParams(location.hash.slice(1)).has('invite');
       roomButton.textContent = invited ? t('Join private room', '加入私人房间') : t('Create private room', '创建私人房间');
@@ -236,6 +246,12 @@ function setupTitle() {
     });
   }
   startButton.addEventListener('click', () => start());
+  whaleButton.addEventListener('click', () => {
+    start();
+    const { x, z } = game.whale.mesh.position;
+    game.fly(x, z + 175, 29, 0, SPEEDS.SLOW);
+    setRain(true);
+  });
   if (roomApi) roomButton.addEventListener('click', () => {
     start(false);
     import('./net/private-duo.js').then(({ PrivateDuo }) => new PrivateDuo(game, roomApi)).catch((error) => {
@@ -249,6 +265,7 @@ function start(lockPointer = true) {
   if (game.state === 'play') return;
   game.state = 'play';
   game.input.take('KeyV');
+  game.input.take('KeyR');
   game.input.enabled = true;
   game.chase.mode = 0;
   game.chase.orbit = 0;                      // (the title's sidelong view swings round behind her)
@@ -348,9 +365,21 @@ function autopilot() {
 const _bl = new THREE.Vector3(), _br = new THREE.Vector3();
 const _sp = [0, 0, 0, 0];
 const cameraNames = { chase: '跟随', low: '低位', far: '远景' };
+let raining = false;
+function setRain(enabled) {
+  raining = enabled;
+  $('touchWeather').setAttribute('aria-pressed', String(enabled));
+  toast(enabled ? t('Rain · follow the whale tail on the map', '雨天 · 顺着地图上的鲸尾观鲸') : t('Clear skies', '晴天'));
+}
+
 function advance(dt, ctl) {
   const t = game.time;
   const { flight, rider, chase, terrain, wake, fx, vortex } = game;
+  const targetRain = raining ? 1 : 0;
+  if (U.uRain.value !== targetRain) {
+    const change = THREE.MathUtils.clamp(targetRain - U.uRain.value, -dt * 0.7, dt * 0.7);
+    applyEnv('afternoon', U.uRain.value + change);
+  }
   game.gameplay.update(dt, ctl);             // may take the broom over (flight.auto) to land it
   flight.update(dt, ctl, t);
   rider.update(dt, t, flight, terrain);
@@ -424,6 +453,7 @@ function step(dt) {
       help.open = !help.open;
     }
     if (input.take('KeyM')) toast(game.sound.toggleMute() ? t('sound off', '声音已关闭') : t('sound on', '声音已开启'));
+    if (input.take('KeyR')) setRain(!raining);
   }
   advance(dt, game.override || (game.state === 'play' ? input : autopilot()));
   applyFov();
@@ -443,6 +473,8 @@ function render(dt) {
   game.meadow.update(camera);
   game.town.update(dt, U.uTime.value, camera);
   game.water.update(camera);
+  game.whale.update(camera, game.time, U.uRain.value);
+  game.rain.update(camera, game.time, U.uRain.value);
   renderer.info.reset();
   pipeline.render(world, camera, dt);
   game.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, nodes: game.terrain.mainView.count, ...game.meadow.stats, flakes: game.fx.flakes.count, sprites: game.fx.sprites.count };

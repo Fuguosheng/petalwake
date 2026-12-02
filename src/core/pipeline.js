@@ -189,7 +189,7 @@ export class Pipeline {
     f.uDistort.value = p.distortion;
     f.uFringe.value = p.fringe;
     f.uVignette.value = p.vignette;
-    f.uRays.value = p.rays;
+    f.uRays.value = p.rays * (1 - U.uRain.value);
     f.uSat.value = p.saturation;
     f.uContrast.value = p.contrast;
     f.uSpeed.value = p.speed;

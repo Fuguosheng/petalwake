@@ -74,14 +74,14 @@ kbd {
 .room-bearing { display: inline-flex; align-items: center; gap: 4px; }
 .room-bearing > span:first-child { color: var(--petal); font-size: 16px; line-height: 1; }
 #roomFriend > span:first-child { color: var(--friend); }
-#roomStart, #roomSession button, #roomLink {
+.title-secondary, #roomSession button, #roomLink {
   margin-top: 5px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 6px; background: rgba(9, 22, 40, 0.78); color: var(--ink);
   font: inherit; pointer-events: auto;
 }
-#roomStart { margin: 12px auto 0; }
-#roomStart, #roomSession button { cursor: pointer; }
-#roomStart:focus-visible, #roomSession :focus-visible { outline: 2px solid var(--gold); }
+.title-secondary { margin: 12px auto 0; }
+.title-secondary, #roomSession button { cursor: pointer; }
+.title-secondary:focus-visible, #roomSession :focus-visible { outline: 2px solid var(--gold); }
 #roomLink { display: block; width: 100%; }
 #hud:has(#roomSession:not([hidden])) .prompt {
   bottom: max(9%, calc(var(--room-panel-bottom, 12px) + var(--room-panel-height, 72px) + 16px));
