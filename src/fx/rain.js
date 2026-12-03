@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../core/ctx.js';
 import { WHALE_SURFACE_GLSL } from '../shaders/whale-shape.js';
+import { OCEAN_CONTACT_GLSL } from '../world/water.js';
 
 const CELL_SIZE = 2.8;     // metres between drop columns
 const DRIFT_SPEED = 4.6;  // metres per second at normal wind strength
@@ -14,8 +15,10 @@ uniform vec4 uWhaleOrigin;  // xyz = world centre, w = enabled
 varying vec2 vStreak;
 varying float vOpacity;
 varying float vBeadOffset;
+varying float vRippleAge;
 
 ${WHALE_SURFACE_GLSL}
+${OCEAN_CONTACT_GLSL}
 
 // Give each world column and layer a repeatable drop position, speed and brightness.
 vec4 dropSeed(ivec2 cell, int layer) {
@@ -53,6 +56,7 @@ void main() {
   vec3 centre = cameraPosition + local;
   vStreak = position.xy;
   vBeadOffset = 0.0;
+  vRippleAge = -1.0;
   vOpacity = uIntensity * envelope * mix(0.47, 0.78, seed.z);
   float along = position.y * (0.5 * lengthM);
 
@@ -94,16 +98,65 @@ void main() {
       along = min(along, gap / -fall.y);
     }
   }
+  // The time and XZ at which this drop crosses mean sea level stay fixed as it falls.
+  // Use that reference to intersect its wind-slanted path with the moving wave.
+  const float rippleLife = 0.52;
+  if (centre.y < 3.0 && centre.y > -3.0 - fallSpeed * rippleLife) {
+    float toSeaLevel = centre.y / fallSpeed;
+    vec2 seaLevelXZ = centre.xz + drift * toSeaLevel;
+    float surfaceY;
+    vec3 normal;
+    if (oceanSurfaceAt(seaLevelXZ, uTime + toSeaLevel, surfaceY, normal)) {
+      float closingSpeed = fallSpeed - dot(normal.xz, drift) / normal.y;
+      float beforeSeaLevel = surfaceY / closingSpeed;
+      float age = beforeSeaLevel - toSeaLevel;
+      if (age < 0.0) {
+        along = min(along, -age * length(vec3(drift, fallSpeed)));
+      } else {
+        vec2 contact = seaLevelXZ - drift * beforeSeaLevel;
+        if (age >= rippleLife || !oceanSurfaceAt(contact, uTime, surfaceY, normal)) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        // Keep the centre at the impact XZ while the swell lifts and tilts the ring.
+        vec2 offsetXZ = position.xy * (0.045 + age * mix(0.72, 1.02, seed.z));
+        vec3 p = vec3(contact.x + offsetXZ.x,
+                      surfaceY - dot(normal.xz, offsetXZ) / normal.y + 0.022,
+                      contact.y + offsetXZ.y);
+        float range = distance(cameraPosition, vec3(contact.x, surfaceY, contact.y));
+        vRippleAge = age / rippleLife;
+        vOpacity = uIntensity * (1.0 - smoothstep(0.70 * radius, radius, range))
+                 * (1.0 - smoothstep(0.20, 1.0, vRippleAge)) * mix(0.65, 1.0, seed.w);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        return;
+      }
+    }
+  }
   vec3 vertex = centre + widthAxis * position.x * halfWidth + fall * along;
   gl_Position = projectionMatrix * viewMatrix * vec4(vertex, 1.0);
 }`;
 
 const RAIN_FRAGMENT = /* glsl */`
 uniform vec3 uAmbSky;
+uniform vec3 uSunDir;
 varying vec2 vStreak;
 varying float vOpacity;
 varying float vBeadOffset;
+varying float vRippleAge;
 void main() {
+  if (vRippleAge >= 0.0) {
+    float r = length(vStreak);
+    float width = clamp(fwidth(r), 0.035, 0.28);
+    float rim = 1.0 - smoothstep(0.035, 0.08 + width, abs(r - 0.78));
+    float inner = (1.0 - smoothstep(0.02, 0.06 + width, abs(r - 0.50)))
+                * smoothstep(0.18, 0.55, vRippleAge);
+    float centreFlash = (1.0 - smoothstep(0.12, 0.50, r)) * (1.0 - smoothstep(0.0, 0.30, vRippleAge));
+    // Catch more sky on the lit arc and leave a weaker capillary wave inside it.
+    float light = 0.5 + 0.5 * dot(vStreak / max(r, 0.001), normalize(uSunDir.xz));
+    vec3 tint = mix(vec3(0.075, 0.16, 0.20), vec3(0.44, 0.59, 0.64) + 0.55 * uAmbSky, light);
+    gl_FragColor = vec4(tint, vOpacity * (0.65 * rim + 0.20 * inner + centreFlash));
+    return;
+  }
   float axial = 1.0 - smoothstep(0.28, 1.0, abs(vStreak.y));
   float across = 1.0 - smoothstep(0.0, 1.0, abs(vStreak.x));
   float alpha = vOpacity * across * axial;
@@ -116,7 +169,7 @@ void main() {
 }`;
 
 export class Rain {
-  constructor(phone = false) {
+  constructor(water, phone = false) {
     const gridSide = phone ? 13 : 17;
     const layers = phone ? 6 : 9;
     const geometry = new THREE.InstancedBufferGeometry();
@@ -126,9 +179,10 @@ export class Rain {
     geometry.setIndex([0, 1, 2, 2, 1, 3]);
     geometry.instanceCount = gridSide * gridSide * layers;
     this.uniforms = {
+      ...water.surfaceUniforms,
       uTime: { value: 0 }, uIntensity: { value: 0 }, uGrid: { value: new THREE.Vector4() },
       uWhaleOrigin: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uWind: U.uWind, uAmbSky: U.uAmbSky,
+      uWind: U.uWind, uAmbSky: U.uAmbSky, uSunDir: U.uSunDir,
     };
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,

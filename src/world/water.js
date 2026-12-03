@@ -34,6 +34,13 @@ export function waveHeight(x, z, t, shelter = 1) {
   return y;
 }
 
+const WAVE_ENVELOPE = /* glsl */`
+float waveAmplitude(float offshore, float radius) {
+  float shelter = mix(0.30, 1.0, smoothstep(0.0, 110.0, offshore));
+  return uSea * shelter / (1.0 + pow(radius / 1400.0, 2.0));
+}
+`;
+
 const WAVE_GLSL = /* glsl */`
 const int NW = ${NW};
 uniform vec4 uWaveA[NW];   // dir.xz, k, amp
@@ -58,6 +65,28 @@ vec3 gerstner(vec2 xz, float t, float amp, out vec3 nrm, out float fold){
   }
   nrm = normalize(vec3(-slope.x, 1.0 - ny, -slope.y));
   return d;
+}
+`;
+
+// Query the displaced mesh in world coordinates for particle impacts.
+export const OCEAN_CONTACT_GLSL = /* glsl */`
+${TERRAIN_LOOKUP}
+${WAVE_GLSL}
+${WAVE_ENVELOPE}
+uniform vec2 uCenter;
+bool oceanSurfaceAt(vec2 worldXZ, float time, out float height, out vec3 normal) {
+  float offshore = shoreDist(textureLod(uLightTex, worldUV(worldXZ), 0.0).b);
+  if (offshore < -30.0) return false;
+
+  float radius = distance(worldXZ, uCenter);
+  float amp = waveAmplitude(offshore, radius) * (1.0 - smoothstep(4000.0, 9000.0, radius));
+  // Undo the horizontal Gerstner displacement before sampling height. Correct the
+  // remaining horizontal error in the tangent plane at the refined sample.
+  float fold;
+  vec2 base = worldXZ - gerstner(worldXZ, time, amp, normal, fold).xz;
+  vec3 d = gerstner(base, time, amp, normal, fold);
+  height = d.y + dot(normal.xz, (base - worldXZ) + d.xz) / normal.y;
+  return height > terrainH(worldXZ);
 }
 `;
 
@@ -130,13 +159,17 @@ export class Water {
     this.reflTex = { value: null };
     this.reflMat = { value: new THREE.Matrix4() };
     this.reflOn = { value: 0 };
+    this.surfaceUniforms = {
+      ...shared('uHeightTex', 'uLightTex', 'uWorld'),
+      uWaveA: { value: WAVES.map((w) => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) },
+      uWaveB: { value: WAVES.map((w) => new THREE.Vector4(w.w, w.steep, w.ph, 0)) },
+      uSea: SEA_STATE,
+      uCenter: { value: new THREE.Vector2() },
+    };
     this.material = new THREE.ShaderMaterial({
       uniforms: {
-        ...shared(...SKY_UNIFORMS, 'uTime', 'uHeightTex', 'uSplatTex', 'uLightTex', 'uWorld', 'uNoiseTex', 'uWakeTex', 'uWake', 'uShadowTex', 'uShadowMat', 'uShadowOn'),
-        uWaveA: { value: WAVES.map((w) => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) },
-        uWaveB: { value: WAVES.map((w) => new THREE.Vector4(w.w, w.steep, w.ph, 0)) },
-        uSea: SEA_STATE,
-        uCenter: { value: new THREE.Vector2() },
+        ...this.surfaceUniforms,
+        ...shared(...SKY_UNIFORMS, 'uTime', 'uSplatTex', 'uNoiseTex', 'uWakeTex', 'uWake', 'uShadowTex', 'uShadowMat', 'uShadowOn'),
         uRipple: { value: makeWaveNormalTexture() },
         uCloudTex: sky.cloudTex,
         uCloudOn: sky.cloudOn,
@@ -217,6 +250,7 @@ uniform float uTime;
 uniform vec3 uCamPos;
 ${TERRAIN_LOOKUP}
 ${WAVE_GLSL}
+${WAVE_ENVELOPE}
 varying vec3 vWorld;
 varying vec2 vXZ0;
 varying float vAmp;
@@ -226,8 +260,7 @@ void main(){
   // waves calm down in shallow, sheltered water and fade out toward the horizon
   vec4 light = textureLod(uLightTex, worldUV(xz), 0.0);
   float off = shoreDist(light.b);                          // metres offshore (+) / inland (-)
-  float shelter = mix(0.30, 1.0, smoothstep(0.0, 110.0, off));
-  float amp = uSea * shelter / (1.0 + pow(r / 1400.0, 2.0));
+  float amp = waveAmplitude(off, r);
   vec3 n; float fold;
   vec3 d = gerstner(xz, uTime, amp, n, fold);
   d *= 1.0 - smoothstep(4000.0, 9000.0, r);

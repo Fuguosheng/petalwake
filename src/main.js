@@ -160,7 +160,7 @@ async function boot() {
   fx.vortex = vortex;
   fx.strip = game.strip;
   pipeline.overlay.add(fx.group);
-  game.rain = new Rain(phone);
+  game.rain = new Rain(water, phone);
   const whale = (game.whale = new RainWhale());
   const whaleX = -305, whaleZ = 955; // open flight corridor northwest of Larkhaven
   whale.mesh.position.set(whaleX, terrain.heightAt(whaleX, whaleZ) + 44, whaleZ);
